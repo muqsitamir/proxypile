@@ -74,16 +74,16 @@ Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed afte
 | `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs, regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
 
-On the Quest the folder is in the app's external files directory. Pull it with:
+On the Quest the folder is `user://sessions`, which is the app's internal storage (`/data/user/10/org.proxypile.app/files/sessions`). The Quest runs apps as Android user 10, and adb cannot read that user's `/sdcard/Android/data`, so pull the logs from the debug build with:
 
 ```bash
-adb pull /sdcard/Android/data/org.proxypile.app/files/sessions
+tools/pull_logs.sh
 ```
 
-At startup the app prints where logs will go (`adb logcat -s godot:* | grep "session logs"`). If that folder is not writable, it falls back to the app's internal storage, which you can pull from a debug build with:
+This copies everything into `sessions_from_quest/sessions/` (git-ignored). It uses `adb exec-out run-as org.proxypile.app --user 10 tar c -C files sessions`, so it needs a **debug** build, which is what `tools/deploy.sh` installs. At startup the app prints where logs will go:
 
 ```bash
-adb exec-out run-as org.proxypile.app tar c files/sessions > sessions.tar
+adb logcat -s godot:* | grep "session logs"
 ```
 
 Definitions:
@@ -122,6 +122,7 @@ Definitions:
 | `Godot --headless --path . --xr-mode off --script res://tools/generate_trials.gd` | Regenerates `data/trials.json` (fixed seed `20261125`) |
 | `Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=60 setup=halos` | Desktop screenshot from any viewpoint (`setup`: `slots`, `halos`, `proxies`, `tutorial`, `ready`, `step`, `break`, `menu`) |
 | `tools/deploy.sh` | Exports the debug APK, installs it on the Quest, launches it and prints the Godot log |
+| `tools/pull_logs.sh` | Copies all session logs from the Quest into `sessions_from_quest/` |
 
 `Godot` above is `~/Godot/Godot_mono.app/Contents/MacOS/Godot`.
 
