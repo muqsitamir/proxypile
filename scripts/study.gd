@@ -44,6 +44,7 @@ var _done_timer := 0.0
 ## Smallest distance / angle reached in the current step or tutorial round (diagnostics).
 var _closest := Vector2(INF, INF)
 var _click: ClickSound
+var cue: GoalCue
 ## Set by Tutorial while it runs; Study then only routes events.
 var tutorial: Node = null
 
@@ -56,6 +57,9 @@ func setup(p_workshop: Workshop, p_proxies: ProxyManager, left: HandInput, right
 	proxies.halo_rule = _proxy_halo
 	_click = ClickSound.new()
 	add_child(_click)
+	cue = GoalCue.new()
+	cue.name = "GoalCue"
+	workshop.add_child(cue)
 	trials = SessionPlan.load_trials()
 
 
@@ -128,6 +132,7 @@ func _reset_scene() -> void:
 	proxies.clear_all()
 	workshop.reset_bricks()
 	workshop.ghost.hide_ghost()
+	cue.hide_cue()
 	workshop.house.set_task_halo(Color(0, 0, 0, 0))
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
@@ -216,6 +221,10 @@ func update_zone() -> void:
 		in_zone = z
 		target.set_task_halo(PPConfig.HALO_IN_ZONE if z else PPConfig.HALO_TARGET)
 	_closest = Vector2(minf(_closest.x, last_errors.x), minf(_closest.y, last_errors.y))
+	# Live readout only while learning: tutorial and practice, never timed trials.
+	var learning: bool = state == State.TUTORIAL or seg.get("practice", false)
+	cue.update_cue(target.world_bounds_center(), workshop.ghost.center(), last_errors, tolerance,
+		in_zone, learning, workshop.house)
 
 
 ## Selection is done once the target's brick proxy is held and a baseplate proxy exists
@@ -288,6 +297,7 @@ func _finish_step() -> void:
 	step_finished.emit(row)
 	target.set_task_halo(Color(0, 0, 0, 0))
 	workshop.ghost.hide_ghost()
+	cue.hide_cue()
 	_done_timer = PPConfig.NEXT_STEP_DELAY_S
 	_set_state(State.STEP_DONE)
 

@@ -208,8 +208,20 @@ func _on_pose_recentered() -> void:
 
 ## Desktop-only hook for tools/shot.gd. Not used in the study.
 func debug_setup(what: String) -> void:
-	if what == "tutorial":
+	if what == "tutorial" or what == "tutorial_hold":
 		start_screen.confirm()
+	if what == "tutorial_hold":
+		$XROrigin3D/LeftGrip.global_transform = Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.17, 0.95, -0.42))
+		$XROrigin3D/RightGrip.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.12, 1.0, -0.38))
+		proxies.rays["left"]._set_hover(workshop.house)
+		proxies._on_grab_started("left")
+		proxies.rays["right"]._set_hover(study.target)
+		proxies._on_grab_started("right")
+		var hp: Proxy = proxies.house_proxy()
+		var bp: Proxy = proxies.held_proxy("right")
+		var slot: Transform3D = workshop.house.slot_by_id(study.slot_id)["xform"]
+		var off := Transform3D(Basis(Vector3.UP, deg_to_rad(25.0)), Vector3(0.03, 0.01, 0.0))
+		$XROrigin3D/RightGrip.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
 	if what == "ready" or what == "step" or what == "break" or what == "menu":
 		start_screen.confirm()
 		if what != "ready":
