@@ -47,3 +47,58 @@ func _run() -> void:
 	print("  ray selection checked")
 	if has_method("_run_more"):
 		await call("_run_more")
+
+
+func _wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func _hover_and_grab(pm: ProxyManager, hand: String, target: Node3D) -> void:
+	(pm.rays[hand] as RayPointer)._set_hover(target)
+	pm._on_grab_started(hand)
+
+
+func _run_more() -> void:
+	var w: Workshop = main.workshop
+	var pm: ProxyManager = main.proxies
+	var lg: XRController3D = main.get_node("XROrigin3D/LeftGrip")
+	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+	var events: Array = []
+	pm.proxy_event.connect(func(e, o, h, p): events.append("%s:%s:%s" % [e, o, h]))
+	# --- Temporary mode ---
+	pm.mode = "T"
+	_hover_and_grab(pm, "left", w.house)
+	var hp := pm.house_proxy()
+	check(hp != null and pm.held["left"] == hp, "baseplate proxy created in left hand")
+	check(is_equal_approx(hp.global_transform.basis.get_scale().x, PPConfig.PROXY_SCALE), "proxy at 0.6 scale")
+	var brick: Brick = w.bricks_by_id["B05"]
+	_hover_and_grab(pm, "right", brick)
+	var bp := pm.proxy_for(brick)
+	check(bp != null and pm.held["right"] == bp, "brick proxy created in right hand")
+	# Move the right hand so the brick proxy sits at slot W02 relative to the baseplate proxy.
+	var slot: Transform3D = w.house.slot_by_id("W02")["xform"]
+	var want_proxy := hp.global_transform * slot
+	rg.global_transform = want_proxy * bp.grab_offset.affine_inverse()
+	await process_frame
+	await process_frame
+	var goal := w.house.slot_world("W02")
+	check(brick.global_position.distance_to(goal.origin) < 0.001, "brick follows proxy to slot (%.4f m)" % brick.global_position.distance_to(goal.origin))
+	check(brick.global_transform.basis.get_scale().is_equal_approx(Vector3.ONE), "real brick keeps scale 1")
+	var ang := rad_to_deg(brick.global_transform.basis.get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion()))
+	check(ang < 0.1, "brick orientation matches slot (%.2f deg)" % ang)
+	# 30 mm of hand motion at proxy scale moves the brick 30/0.6 = 50 mm.
+	var before := brick.global_position
+	rg.global_transform = rg.global_transform.translated(Vector3(0.03, 0, 0))
+	await process_frame
+	check(absf(brick.global_position.distance_to(before) - 0.05) < 0.001, "proxy motion is scaled by 1/0.6")
+	pm._on_grab_ended("right")
+	check(bp.state == Proxy.State.FADING, "temporary proxy fades on release")
+	await _wait(0.3)
+	check(not is_instance_valid(bp) or bp.is_queued_for_deletion(), "temporary proxy destroyed after fade")
+	check(pm.proxy_for(brick) == null, "no brick proxy left")
+	pm.clear_all()
+	print("  temporary proxies checked")
+	if has_method("_run_more2"):
+		await call("_run_more2")
