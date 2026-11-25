@@ -5,6 +5,7 @@ extends Node3D
 @export var target_refresh_rate: float = 90.0
 
 var xr_interface: OpenXRInterface
+var workshop: Workshop
 var room: Room
 var display: DisplayMode
 
@@ -27,9 +28,10 @@ func _ready() -> void:
 	else:
 		push_warning("ProxyPile: OpenXR not initialised. Is a headset or simulator connected?")
 
-	room = Room.new()
-	room.name = "Room"
-	add_child(room)
+	workshop = Workshop.new()
+	workshop.name = "Workshop"
+	add_child(workshop)
+	room = workshop.room
 	display = DisplayMode.new()
 	display.name = "DisplayMode"
 	add_child(display)
@@ -82,3 +84,17 @@ func _on_session_stopping() -> void:
 
 func _on_pose_recentered() -> void:
 	recenter()
+
+
+## Desktop-only hook for tools/shot.gd. Not used in the study.
+func debug_setup(what: String) -> void:
+	if what == "slots":
+		var shapes := ["2x4", "1x2", "2x2", "1x4", "2x3"]
+		var i := 0
+		for s in workshop.house.slots:
+			var mi := MeshInstance3D.new()
+			mi.mesh = Brick.mesh_for(shapes[i % shapes.size()])
+			mi.material_override = MeshUtil.flat_material(Color.from_hsv(i / 24.0, 0.8, 0.9))
+			workshop.house.add_child(mi)
+			mi.transform = s["xform"]
+			i += 1

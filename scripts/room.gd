@@ -66,7 +66,7 @@ func _build_shelf() -> void:
 	var pos := PPConfig.shelf_position()
 	shelf.transform = Transform3D(Basis.looking_at(-pos.normalized(), Vector3.UP, true), pos)
 	var sz: Vector3 = PPConfig.SHELF_SIZE
-	var frame := MeshUtil.flat_material(Color(0.42, 0.33, 0.25))
+	var frame := MeshUtil.flat_material(Color(0.6, 0.5, 0.4))
 	var board := MeshUtil.flat_material(Color(0.62, 0.5, 0.38))
 	MeshUtil.box(shelf, Vector3(0.03, sz.y, sz.z), Vector3(-sz.x / 2, sz.y / 2, 0), frame, "SideL")
 	MeshUtil.box(shelf, Vector3(0.03, sz.y, sz.z), Vector3(sz.x / 2, sz.y / 2, 0), frame, "SideR")
