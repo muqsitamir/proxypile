@@ -1,12 +1,10 @@
 class_name SessionLogger
 extends Node
 ## Writes one folder per session:
-##   <root>/sessions/<pid>_<yyyymmdd-hhmmss>/session.json, events.csv, steps.csv, poses.csv
-## On the Quest <root> is the app's external files folder, so logs can be pulled with
-##   adb pull /sdcard/Android/data/org.proxypile.app/files/sessions
-## (falls back to user:// if that folder cannot be written). Buffers are flushed after every trial.
-
-const ANDROID_ROOT := "/sdcard/Android/data/org.proxypile.app/files"
+##   user://sessions/<pid>_<yyyymmdd-hhmmss>/session.json, events.csv, steps.csv, poses.csv
+## On the Quest user:// is the app's internal files folder. The Quest runs apps as Android
+## user 10, whose external storage adb cannot read, so pull logs from a debug build with
+## tools/pull_logs.sh (adb run-as). Buffers are flushed after every trial.
 const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path"
 const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,input_mode,display_mode"
 const POSES_HEADER := "t,trial,step,practice,object,px,py,pz,qx,qy,qz,qw"
@@ -41,11 +39,7 @@ func setup(p_study: Study, p_proxies: ProxyManager, p_camera: XRCamera3D, left: 
 func begin(participant: int, group: String, handedness: String) -> String:
 	var stamp := Time.get_datetime_string_from_system(false, false).replace("-", "").replace(":", "").replace("T", "-")
 	var name := "%s_%s" % [PPConfig.participant_label(participant), stamp]
-	dir = ""
-	if OS.get_name() == "Android":
-		dir = _try_dir(ANDROID_ROOT.path_join("sessions").path_join(name))
-	if dir == "":
-		dir = _try_dir(ProjectSettings.globalize_path("user://sessions").path_join(name))
+	dir = _try_dir(ProjectSettings.globalize_path("user://sessions").path_join(name))
 	session = {
 		"participant": PPConfig.participant_label(participant),
 		"group": group,
@@ -72,11 +66,7 @@ func begin(participant: int, group: String, handedness: String) -> String:
 
 ## Checks at startup where session logs will go and prints it to the log.
 func probe() -> String:
-	var root := ""
-	if OS.get_name() == "Android":
-		root = _try_dir(ANDROID_ROOT.path_join("sessions"))
-	if root == "":
-		root = _try_dir(ProjectSettings.globalize_path("user://sessions"))
+	var root := _try_dir(ProjectSettings.globalize_path("user://sessions"))
 	print("ProxyPile: session logs go to %s" % (root if root != "" else "NOWHERE (not writable)"))
 	return root
 
