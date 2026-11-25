@@ -67,10 +67,15 @@ func _ready() -> void:
 	ui.name = "StudyUI"
 	add_child(ui)
 	ui.setup(study, camera)
+	var tutorial := Tutorial.new()
+	tutorial.name = "Tutorial"
+	add_child(tutorial)
+	tutorial.setup(study, ui)
 	logger = SessionLogger.new()
 	logger.name = "SessionLogger"
 	add_child(logger)
 	logger.setup(study, proxies, camera, left_input, right_input)
+	logger.probe()
 	display.changed.connect(func(_pt): _sync_log_modes())
 	start_screen = StartScreen.new()
 	start_screen.name = "StartScreen"
@@ -200,6 +205,8 @@ func _on_pose_recentered() -> void:
 
 ## Desktop-only hook for tools/shot.gd. Not used in the study.
 func debug_setup(what: String) -> void:
+	if what == "tutorial":
+		start_screen.confirm()
 	if what == "ready" or what == "step" or what == "break" or what == "menu":
 		start_screen.confirm()
 		if what != "ready":

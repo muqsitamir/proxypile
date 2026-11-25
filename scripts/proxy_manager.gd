@@ -186,9 +186,10 @@ func _on_grab_ended(hand: String) -> void:
 
 func _fade_out(p: Proxy) -> void:
 	p.state = Proxy.State.FADING
-	var tw := create_tween()
+	# Bound to the proxy, so the tween dies with it if the trial ends mid-fade.
+	var tw := p.create_tween()
 	tw.tween_method(p.set_opacity, 1.0, 0.0, PPConfig.PROXY_FADE_S)
-	tw.tween_callback(func(): _destroy(p))
+	tw.tween_callback(_destroy.bind(p))
 
 
 func _destroy(p: Proxy) -> void:

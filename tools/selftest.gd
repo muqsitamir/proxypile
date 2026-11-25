@@ -207,7 +207,11 @@ func _run_more4() -> void:
 	st.step_finished.connect(func(r): rows.append(r))
 	main.start_session(1, "right")
 	check(st.plan.group == "A", "P01 is group A")
-	check(st.state == Study.State.READY and st.seg["practice"], "session starts at a practice trial (no tutorial yet)")
+	check(st.state == Study.State.TUTORIAL, "session starts with the tutorial")
+	await _do_tutorial(w, pm, st, lg, rg)
+	check(st.state == Study.State.READY and st.seg["practice"], "tutorial leads to the first practice trial")
+	for b in w.bricks:
+		check(b.visible, "%s visible after tutorial" % b.object_id)
 	check(st.seg["technique"] == "T" and pm.mode == "T", "group A starts with temporary proxies")
 	st.confirm()
 	check(st.state == Study.State.STEP and st.step_index == 0, "A starts step 1")
@@ -306,3 +310,41 @@ func _run_more6() -> void:
 	main._on_menu("skip")
 	check(st.seg_index == idx + 1, "skip moves to the next segment")
 	print("  experimenter menu checked")
+
+
+## Places the current target brick 3 mm / 4 deg off its slot via the proxies and releases it.
+func _place_current(w: Workshop, pm: ProxyManager, st: Study, rg: XRController3D) -> void:
+	if pm.house_proxy() == null:
+		_hover_and_grab(pm, "left", w.house)
+	if pm.held_proxy("right") == null:
+		rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+		_hover_and_grab(pm, "right", st.target)
+	var hp := pm.house_proxy()
+	var bp := pm.held_proxy("right")
+	var slot: Transform3D = w.house.slot_by_id(st.slot_id)["xform"]
+	var off := Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), Vector3(0.003, 0, 0))
+	rg.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
+	await process_frame
+	await process_frame
+	pm._on_grab_ended("right")
+	await process_frame
+
+
+func _do_tutorial(w: Workshop, pm: ProxyManager, st: Study, lg: XRController3D, rg: XRController3D) -> void:
+	var tut: Tutorial = st.tutorial
+	check(tut.technique == "T", "tutorial in temporary mode")
+	var visible_bricks := w.bricks.filter(func(b): return b.visible).size()
+	check(visible_bricks == 2, "tutorial shows 2 bricks (%d)" % visible_bricks)
+	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	_hover_and_grab(pm, "left", w.house)
+	check(tut.stages[tut.stage] == "brick", "tutorial: after baseplate comes brick")
+	_hover_and_grab(pm, "right", st.target)
+	check(tut.stages[tut.stage] == "move", "tutorial: then move")
+	await _place_current(w, pm, st, rg)
+	check(tut.stages[tut.stage] == "second", "tutorial: placed first brick (%s)" % tut.stages[tut.stage])
+	await _wait(0.3)
+	await _place_current(w, pm, st, rg)
+	check(tut.stages[tut.stage] == "done", "tutorial: placed second brick (%s)" % tut.stages[tut.stage])
+	pm._on_grab_ended("left")
+	main._on_confirm()
+	await process_frame

@@ -18,9 +18,11 @@ func setup(p_study: Study, p_camera: XRCamera3D) -> void:
 	# Above the build table, facing the seat; scaled up because it is 3 m away.
 	status.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.4),
 		Vector3(0, PPConfig.TABLE_TOP + 0.62, -PPConfig.TABLE_DISTANCE))
-	prompt = Panel3D.new(Vector2(0.8, 0.32), 44)
+	prompt = Panel3D.new(Vector2(1.1, 0.46), 44)
 	add_child(prompt)
-	prompt.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.05, -1.6))
+	# Left of the line of sight to the table (the shelf is on the right), facing the seat.
+	var ppos := Vector3(-0.85, 1.25, -1.7)
+	prompt.global_transform = Transform3D(Basis.looking_at(Vector3(0, 1.2, 0) - ppos, Vector3.UP, true), ppos)
 	_make_dimmer()
 	study.state_changed.connect(refresh)
 	refresh()
@@ -73,7 +75,7 @@ func refresh() -> void:
 		Study.State.END:
 			pr = "Session complete. Thank you!"
 		Study.State.TUTORIAL:
-			st = tech + "\nTutorial"
+			pass # the tutorial writes its own prompts
 	if study.paused:
 		pr = "Paused"
 	status.set_text(st)

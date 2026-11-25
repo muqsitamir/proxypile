@@ -102,6 +102,9 @@ func confirm() -> void:
 	if paused:
 		return
 	match state:
+		State.TUTORIAL:
+			if tutorial != null:
+				tutorial.call("confirm")
 		State.READY:
 			proxies.active = true
 			trial_started.emit(seg)
@@ -205,7 +208,7 @@ func _proxy_halo(p: Proxy) -> Color:
 		return PPConfig.HALO_PARKED
 	if p.source is House:
 		return PPConfig.HALO_ANCHOR
-	if state in [State.STEP, State.STEP_DONE] and p.source == target:
+	if state in [State.STEP, State.STEP_DONE, State.TUTORIAL] and p.source == target:
 		return PPConfig.HALO_IN_ZONE if in_zone else PPConfig.HALO_TARGET
 	return PPConfig.HALO_PROXY
 
