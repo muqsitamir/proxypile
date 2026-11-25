@@ -1,40 +1,135 @@
 # ProxyPile
 
-AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested against Godot 4.7.2 .NET).
+AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-## What's in here
+The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds a 16 × 16 stud baseplate with a half-built house. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and press grip, and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+
+```
+real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
+```
+
+Two proxy techniques are compared:
+- **Temporary (T)**: a proxy fades out (0.15 s) when released.
+- **Permanent (P)**: a released proxy parks in mid-air with a cyan halo. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand.
+
+These are crossed with two clutter levels: **Low** (3-brick working set, 6 steps) and **High** (9 bricks, 18 steps).
+
+## Running a session
+
+1. Put the headset on the participant, who is seated, facing the table. Launch **ProxyPile** (Library → Unknown Sources).
+2. **Start screen** (experimenter, with the controllers):
+   - **Thumbstick left/right** changes the participant number. The group is derived from it: P01 = A, P02 = B, P03 = C, P04 = D, then repeating.
+   - **B** toggles the preferred hand.
+   - **A** starts. This also recenters, so the participant should look straight ahead at the table when you press it.
+3. The session runs by itself. Each proxy block runs in this order:
+   - a **tutorial** (2 bricks, step-by-step prompts, not logged), finished with **A**
+   - **3 practice trials** (2 Low and 1 High, logged with `practice = 1`)
+   - the block's two timed cells (6 Low trials × 6 steps, 2 High trials × 18 steps)
+   - after each cell: "Take off the headset for a short questionnaire". The scene dims, and **A** continues.
+4. Before every trial: "Press A when ready". The trial clock starts on that press.
+5. In each step, the baseplate glows **yellow**, the target brick has a **red** halo, and a grey ghost shows the goal pose. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
+
+Order groups (cells in order; the `|` separates the two proxy blocks):
+
+| Group | Order |
+| --- | --- |
+| A | T-Low, T-High \| P-High, P-Low |
+| B | T-High, T-Low \| P-Low, P-High |
+| C | P-Low, P-High \| T-High, T-Low |
+| D | P-High, P-Low \| T-Low, T-High |
+
+Trial order within a cell is shuffled with a seed from the participant number. The trial contents come from `data/trials.json`.
+
+### Experimenter menu (hidden)
+
+Hold **both thumbstick clicks for 2 s**. Use the thumbstick up/down to move and **A** to select:
+
+- Pause / Resume (the trial clock stops)
+- Restart trial
+- Skip trial
+- Switch to passthrough / VR. Passthrough hides the room shell and keeps the table, shelf and bricks. It falls back to VR if passthrough is unsupported.
+- Switch to hands / controllers
+- Close
+
+The menu always reads the controllers, so in hand-tracking mode the experimenter picks up a controller to use it.
+
+### Input
+
+| | Controllers | Hands |
+| --- | --- | --- |
+| Ray | controller aim pose | from the palm toward the index finger's proximal joint |
+| Grab | grip (press 0.7 / release 0.5) | thumb tip to index tip < 2 cm (release > 3 cm) |
+| Confirm | A | A, or a left-hand pinch held 1 s |
+
+The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. The ray snaps to the nearest selectable within 3°.
+
+## Logs
+
+Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed after every trial:
+
+| File | Contents |
+| --- | --- |
+| `session.json` | participant, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
+| `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab, step_done`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
+| `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs, regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode |
+| `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
+
+On the Quest the folder is in the app's external files directory. Pull it with:
+
+```bash
+adb pull /sdcard/Android/data/org.proxypile.app/files/sessions
+```
+
+At startup the app prints where logs will go (`adb logcat -s godot:* | grep "session logs"`). If that folder is not writable, it falls back to the app's internal storage, which you can pull from a debug build with:
+
+```bash
+adb exec-out run-as org.proxypile.app tar c files/sessions > sessions.tar
+```
+
+Definitions:
+- **selection time**: step start until the target's brick proxy is held while a baseplate proxy exists (held, or parked in P mode).
+- **manipulation time**: step time minus selection time.
+- **wrong grab**: grabbing a proxy of a non-target brick.
+- **regrab**: grabbing the target or baseplate proxy again within the same step.
+- **angular error**: the smallest error over the brick's yaw symmetries (180°, or 90° for 2×2).
+
+## Code map
 
 | Path | Purpose |
 | --- | --- |
-| `project.godot` | OpenXR on, Mobile renderer, Jolt physics, hand tracking extensions on, ETC2/ASTC textures |
-| `scenes/main.tscn` | Minimal XR scene: floor, reference cube, `XROrigin3D`, camera, two controllers, two tracked hands |
-| `scripts/main.gd` | Starts the OpenXR session, picks 90 Hz (falls back to the highest rate), pauses when the headset menu opens |
-| `scripts/controller.gd` | Controller visual that tints with the trigger; A/B/X/Y gives a haptic pulse |
-| `scripts/hand_joints.gd` | Draws the 26 OpenXR hand joints as spheres (core Godot, no plugin needed) |
-| `export_presets.cfg` | "Meta Quest 3S" Android preset: arm64, OpenXR, Meta plugin on, hand tracking optional |
+| `scripts/config.gd` | **All study constants**: acceptance zone, scale, layout, proxy settings, colours, brick set, order groups |
+| `scripts/main.gd` | Entry point: XR session, builds everything, routes A / menu input |
+| `scripts/workshop.gd`, `room.gd`, `house.gd` | Room shell, table, shelf, baseplate + house, 24 goal slots (10 top, 7 wall face, 7 roof) |
+| `scripts/brick.gd`, `scenes/brick.tscn`, `block_mesh.gd` | Procedural bricks (box + cylinder studs) with `shape` and `color_name` exports |
+| `shaders/outline.gdshader`, `scripts/halo.gd` | Halo: back-face box shell with a constant on-screen width |
+| `shaders/ghost.gdshader`, `scripts/ghost.gd` | Grey see-through ghost at the goal pose |
+| `scripts/hand_input.gd` | Per-hand input abstraction (controllers / hand tracking) |
+| `scripts/ray_pointer.gd` | Thin ray, hover highlight, 3° snap cone |
+| `scripts/proxy_manager.gd`, `proxy.gd`, `proxy_arc.gd` | Proxies, T/P modes, the world mapping, bezier arcs |
+| `scripts/session_plan.gd`, `study.gd` | Session order, trials, steps, acceptance, timing |
+| `scripts/session_logger.gd` | Log files |
+| `scripts/study_ui.gd`, `start_screen.gd`, `experimenter_menu.gd`, `panel.gd` | Label3D panels |
+| `scripts/tutorial.gd` | Tutorial |
+| `scripts/display_mode.gd` | VR / passthrough switch (OpenXR alpha blend + Meta passthrough) |
+| `data/trials.json` | Generated trials (do not edit by hand) |
 
-## First-time setup
+## Tools
 
-1. **Open the project** in Godot 4.7 (`Godot_mono.app` is fine; this project only uses GDScript).
-   On first open Godot creates `openxr_action_map.tres` with the default action map. Commit it.
-2. **Install the Godot OpenXR Vendors plugin** (v5.2.0 or newer):
-   `AssetLib` tab → search "Godot OpenXR Vendors" → Download → Install.
-   It lands in `addons/godotopenxrvendors/`. Then **Project → Project Settings → Plugins** if anything needs enabling.
-3. **Install the Android build template**: **Project → Install Android Build Template…** (creates `android/`, which is git-ignored).
-4. **Editor Settings → Export → Android**: set the Java SDK path (JDK 17) and Android SDK path
-   (Android Studio's SDK is usually at `~/Library/Android/sdk`).
-5. **Quest 3S**: enable Developer Mode in the Meta Horizon app, connect over USB-C, accept the USB debugging prompt in the headset.
-6. **Project → Export → Meta Quest 3S → Export Project**, or press the one-click deploy (Android icon) in the editor toolbar.
+| Command | What it does |
+| --- | --- |
+| `tools/check.sh` | Headless import + a 300-frame run of the main scene; prints script errors |
+| `Godot --headless --path . --xr-mode off --script res://tools/selftest.gd` | Logic self-test: ray picking and the < 8° size check, proxy mapping, T/P modes, hand pinch, step runner, tutorial, logging, menu |
+| `Godot --headless --path . --xr-mode off --script res://tools/generate_trials.gd` | Regenerates `data/trials.json` (fixed seed `20261125`) |
+| `Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=60 setup=halos` | Desktop screenshot from any viewpoint (`setup`: `slots`, `halos`, `proxies`, `tutorial`, `ready`, `step`, `break`, `menu`) |
+| `tools/deploy.sh` | Exports the debug APK, installs it on the Quest, launches it and prints the Godot log |
 
-The release keystore is not committed. Godot uses its debug keystore for debug builds.
-Keep release signing details in `export_credentials.cfg`, which is git-ignored.
+`Godot` above is `~/Godot/Godot_mono.app/Contents/MacOS/Godot`.
 
-## Testing without the headset
+## First-time setup on a new machine
 
-Copy the `xr-simulator` addon from your existing projects into `addons/` and add its
-`XRSimulator.tscn` to `main.tscn` to drive the camera and controllers with mouse and keyboard on the desktop.
-
-## Next steps
-
-- Swap the joint spheres for Meta's hand mesh with `OpenXRFbHandTrackingMesh` + `XRHandModifier3D` (needs the vendors plugin).
-- Turn on passthrough for mixed reality: `xr/openxr/extensions/meta/passthrough` plus an `OpenXRFbPassthroughExtension` setup.
+1. Godot 4.7.x with export templates installed (Editor → Manage Export Templates).
+2. Editor Settings → Export → Android: Java SDK path (JDK 17) and Android SDK path (`~/Library/Android/sdk`).
+3. Project → Install Android Build Template (creates `android/`, which is git-ignored).
+4. The Godot OpenXR Vendors plugin 5.2.0 is committed in `addons/godotopenxrvendors/`.
+5. Quest 3S: Developer Mode on (Meta Horizon app), USB debugging accepted in the headset.
+6. Run `tools/deploy.sh`, or Project → Export → Meta Quest 3S.
