@@ -102,3 +102,43 @@ func _run_more() -> void:
 	print("  temporary proxies checked")
 	if has_method("_run_more2"):
 		await call("_run_more2")
+
+
+func _run_more2() -> void:
+	var w: Workshop = main.workshop
+	var pm: ProxyManager = main.proxies
+	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	pm.set_mode("P")
+	var brick: Brick = w.bricks_by_id["B02"]
+	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+	_hover_and_grab(pm, "right", brick)
+	var p := pm.proxy_for(brick)
+	pm._on_grab_ended("right")
+	await process_frame
+	await process_frame
+	check(p.state == Proxy.State.PARKED, "permanent proxy parks on release")
+	check(p.halo.color == PPConfig.HALO_PARKED, "parked proxy halo is cyan")
+	check(pm.standing_count() == 1, "one standing proxy")
+	# Ray-select the far brick again: the parked proxy flies in, no duplicate.
+	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.35, 1.1, -0.2))
+	_hover_and_grab(pm, "right", brick)
+	check(pm.proxies.size() == 1 and pm.held["right"] == p, "reselect flies the same proxy to the hand")
+	check(p.state == Proxy.State.FLYING, "proxy is flying")
+	await _wait(0.3)
+	check(p.state == Proxy.State.HELD, "proxy arrived in hand after 0.2 s")
+	check(p.world_bounds_center().distance_to(pm._hold_point(pm.hands["right"])) < 0.005, "proxy centred at the hand")
+	pm._on_grab_ended("right")
+	# Touch regrab: grip within 6 cm of the parked proxy.
+	rg.global_transform = Transform3D(Basis.IDENTITY, p.world_bounds_center() + Vector3(0.04, 0, 0))
+	(pm.rays["right"] as RayPointer)._set_hover(null)
+	pm._on_grab_started("right")
+	check(pm.held["right"] == p, "touch regrab within 6 cm")
+	pm._on_grab_ended("right")
+	rg.global_transform = Transform3D(Basis.IDENTITY, p.world_bounds_center() + Vector3(0.2, 0, 0))
+	pm._on_grab_started("right")
+	check(pm.held["right"] == null, "no touch regrab at 20 cm")
+	pm.clear_all()
+	check(pm.proxies.is_empty(), "clear_all removes parked proxies")
+	print("  permanent proxies checked")
+	if has_method("_run_more3"):
+		await call("_run_more3")

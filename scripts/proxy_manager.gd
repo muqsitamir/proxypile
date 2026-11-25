@@ -19,6 +19,9 @@ var proxies: Array[Proxy] = []
 var held := {"left": null, "right": null}
 ## When false, grabbing does nothing (between trials, paused).
 var active := true
+## Callable(proxy: Proxy) -> Color deciding each proxy's halo. The step runner
+## replaces it to show target (red) and in-zone (blue) colours.
+var halo_rule: Callable = default_halo
 
 
 func setup(p_workshop: Workshop, left: HandInput, right: HandInput) -> void:
@@ -41,6 +44,21 @@ func set_preferred_hand(h: String) -> void:
 	preferred_hand = h
 	rays[preferred_hand].candidates = _brick_candidates
 	rays[other_hand()].candidates = _anchor_candidates
+
+
+## T: proxies vanish on release. P: proxies stay parked in mid-air until the trial ends.
+func set_mode(m: String) -> void:
+	clear_all()
+	mode = m
+
+
+## Parked = cyan; baseplate = yellow; anything else neutral.
+func default_halo(p: Proxy) -> Color:
+	if p.state == Proxy.State.PARKED:
+		return PPConfig.HALO_PARKED
+	if p.source is House:
+		return PPConfig.HALO_ANCHOR
+	return PPConfig.HALO_PROXY
 
 
 func other_hand() -> String:
@@ -221,6 +239,8 @@ func _process(delta: float) -> void:
 			p.global_transform = target
 	_drive_bricks()
 	for p in proxies:
+		if p.state != Proxy.State.FADING:
+			p.set_halo(halo_rule.call(p))
 		p.update_arc()
 		p.sync_ghost(workshop.ghost)
 
