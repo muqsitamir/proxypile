@@ -8,6 +8,9 @@ var xr_interface: OpenXRInterface
 var workshop: Workshop
 var room: Room
 var display: DisplayMode
+var left_input: HandInput
+var right_input: HandInput
+var proxies: ProxyManager
 
 @onready var origin: XROrigin3D = $XROrigin3D
 @onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
@@ -36,6 +39,17 @@ func _ready() -> void:
 	display.name = "DisplayMode"
 	add_child(display)
 	display.setup(room, $WorldEnvironment.environment)
+
+	left_input = HandInput.new()
+	left_input.setup("left", $XROrigin3D/LeftAim, $XROrigin3D/LeftGrip, origin)
+	add_child(left_input)
+	right_input = HandInput.new()
+	right_input.setup("right", $XROrigin3D/RightAim, $XROrigin3D/RightGrip, origin)
+	add_child(right_input)
+	proxies = ProxyManager.new()
+	proxies.name = "ProxyManager"
+	add_child(proxies)
+	proxies.setup(workshop, left_input, right_input)
 
 
 var _menu_was_down := false
