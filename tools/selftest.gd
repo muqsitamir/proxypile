@@ -65,6 +65,7 @@ func _run_more() -> void:
 	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
 	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
 	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+	pm.active = true
 	var events: Array = []
 	pm.proxy_event.connect(func(e, o, h, p): events.append("%s:%s:%s" % [e, o, h]))
 	# --- Temporary mode ---
@@ -194,3 +195,70 @@ func _run_more3() -> void:
 	print("  hand tracking input checked")
 	if has_method("_run_more4"):
 		await call("_run_more4")
+
+
+func _run_more4() -> void:
+	var w: Workshop = main.workshop
+	var pm: ProxyManager = main.proxies
+	var st: Study = main.study
+	var lg: XRController3D = main.get_node("XROrigin3D/LeftGrip")
+	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	var rows: Array = []
+	st.step_finished.connect(func(r): rows.append(r))
+	st.start_session(1)
+	check(st.plan.group == "A", "P01 is group A")
+	check(st.state == Study.State.READY and st.seg["practice"], "session starts at a practice trial (no tutorial yet)")
+	check(st.seg["technique"] == "T" and pm.mode == "T", "group A starts with temporary proxies")
+	st.confirm()
+	check(st.state == Study.State.STEP and st.step_index == 0, "A starts step 1")
+	var n: int = st.steps().size()
+	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	for i in n:
+		var target := st.target
+		rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+		if i == 0:
+			# A wrong grab first: a brick that is not the target.
+			var wrong: Brick = w.bricks_by_id["B11"] if target.object_id != "B11" else w.bricks_by_id["B12"]
+			_hover_and_grab(pm, "right", wrong)
+			pm._on_grab_ended("right")
+			await _wait(0.2)
+		if pm.house_proxy() == null:
+			_hover_and_grab(pm, "left", w.house)
+		_hover_and_grab(pm, "right", target)
+		var hp := pm.house_proxy()
+		var bp := pm.held_proxy("right")
+		var slot: Transform3D = w.house.slot_by_id(st.slot_id)["xform"]
+		if i == 1:
+			# Release far from the goal: the step must not end.
+			pm._on_grab_ended("right")
+			await process_frame
+			check(st.state == Study.State.STEP and st.step_index == 1, "release outside the zone keeps the step")
+			await _wait(0.2)
+			_hover_and_grab(pm, "right", target)
+			bp = pm.held_proxy("right")
+		# Place 3 mm and 4 deg off the slot (baseplate space = world units): inside the zone.
+		var off := Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), Vector3(0.003, 0, 0))
+		rg.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
+		await process_frame
+		await process_frame
+		check(st.in_zone, "step %d in zone" % (i + 1))
+		pm._on_grab_ended("right")
+		await _wait(0.65)
+	check(rows.size() == n, "%d step rows (got %d)" % [n, rows.size()])
+	if rows.size() == n:
+		check(rows[0]["wrong_grabs"] == 1, "wrong grab counted in step 1")
+		check(rows[1]["regrabs"] == 1, "regrab counted in step 2")
+		for r in rows:
+			check(absf(r["distance_mm"] - 3.0) < 0.2 and absf(r["angle_deg"] - 4.0) < 0.2,
+				"errors %.2f mm %.2f deg" % [r["distance_mm"], r["angle_deg"]])
+	check(st.state == Study.State.READY and st.seg["index"] == 2, "next practice trial is ready")
+	check(pm.proxies.is_empty(), "proxies cleared at trial end")
+	# Symmetry: a 2x4 rotated 180 deg about its up axis has 0 angle error.
+	var b: Brick = w.bricks_by_id["B01"]
+	var goal := w.house.slot_world("T01")
+	b.global_transform = goal * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	check(Study.pose_errors(b, goal).y < 0.01, "180 deg yaw symmetry")
+	b.reset_home()
+	print("  step runner checked")
+	if has_method("_run_more5"):
+		await call("_run_more5")
