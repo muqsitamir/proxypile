@@ -112,6 +112,20 @@ func debug_setup(what: String) -> void:
 		w.ghost.show_at("2x2", w.house.slot_by_id("W02")["xform"])
 		var b: Brick = w.bricks_by_id["B05"]
 		b.global_transform = w.house.slot_world("W02").translated_local(Vector3(0.015, 0.0, 0.01))
+	if what == "proxies":
+		var w := workshop
+		w.house.set_task_halo(PPConfig.HALO_ANCHOR)
+		var b: Brick = w.bricks_by_id["B05"]
+		b.set_task_halo(PPConfig.HALO_TARGET)
+		w.ghost.show_at("2x2", w.house.slot_by_id("W02")["xform"])
+		$XROrigin3D/LeftGrip.global_transform = Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.17, 0.95, -0.42))
+		$XROrigin3D/RightGrip.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0.12, 1.0, -0.38))
+		proxies.rays["left"]._set_hover(w.house)
+		proxies._on_grab_started("left")
+		proxies.rays["right"]._set_hover(b)
+		proxies._on_grab_started("right")
+		proxies.held["right"].set_halo(PPConfig.HALO_TARGET)
+		proxies.held["left"].set_halo(PPConfig.HALO_ANCHOR)
 	if what == "slots":
 		var shapes := ["2x4", "1x2", "2x2", "1x4", "2x3"]
 		var i := 0

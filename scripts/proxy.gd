@@ -1,0 +1,123 @@
+class_name Proxy
+extends Node3D
+## A small (0.6x), semi-transparent, haloed copy of a far object, held in a hand.
+## Its pose relative to other proxies drives the far objects (see ProxyManager).
+
+enum State { HELD, PARKED, FLYING, FADING }
+
+var source: Selectable
+var state := State.HELD
+## Hand currently holding it ("" when parked).
+var hand := ""
+## Hand pose -> proxy pose while held.
+var grab_offset := Transform3D.IDENTITY
+var halo: Halo
+var arc: ProxyArc
+var ghost: MeshInstance3D # house proxy only: copy of the current ghost
+var _materials: Array[StandardMaterial3D] = []
+var _opacity := 1.0
+var _fly_from := Transform3D.IDENTITY
+var _fly_t := 0.0
+
+
+func _init() -> void:
+	top_level = true
+
+
+func build(p_source: Selectable) -> void:
+	source = p_source
+	name = "Proxy_" + source.object_id
+	for p in source.parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = p.mesh
+		mi.transform = p.transform
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := (p.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		m.next_pass = null
+		mi.material_override = m
+		_materials.append(m)
+		add_child(mi)
+	halo = Halo.new()
+	add_child(halo)
+	halo.fit(source.halo_bounds())
+	arc = ProxyArc.new()
+	add_child(arc)
+	if source is House:
+		ghost = MeshInstance3D.new()
+		ghost.name = "Ghost"
+		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(ghost)
+	set_opacity(1.0)
+
+
+## Scaled copy of the source's orientation, with the object's bounds centre at `point`.
+func place_at(point: Vector3) -> void:
+	var b := source.global_transform.basis.orthonormalized().scaled_local(Vector3.ONE * PPConfig.PROXY_SCALE)
+	global_transform = Transform3D(b, point - b * source.bounds_center)
+
+
+func world_bounds_center() -> Vector3:
+	return global_transform * source.bounds_center
+
+
+func world_bounds_radius() -> float:
+	return source.bounds_radius * PPConfig.PROXY_SCALE
+
+
+## Distance from a point to the proxy's box (0 inside), in world units.
+func distance_to_point(p: Vector3) -> float:
+	var local := global_transform.affine_inverse() * p
+	var box := source.local_bounds
+	var clamped := local.clamp(box.position, box.end)
+	return (global_transform * clamped).distance_to(p)
+
+
+## Ray hover on a parked proxy (permanent mode).
+func set_hovered(h: bool) -> void:
+	halo.set_color(halo.color, 1.8 if h else 1.0)
+
+
+func set_halo(c: Color) -> void:
+	if c != halo.color:
+		halo.set_color(c, halo.width)
+
+
+func set_opacity(a: float) -> void:
+	_opacity = a
+	for m in _materials:
+		m.albedo_color.a = PPConfig.PROXY_ALPHA * a
+	halo.set_opacity(a)
+	arc.color.a = (0.55 if state != State.PARKED else 0.2) * a
+
+
+func start_fly(from: Transform3D) -> void:
+	state = State.FLYING
+	_fly_from = from
+	_fly_t = 0.0
+
+
+## Advances the fly-to-hand tween; returns true when it has arrived.
+func step_fly(delta: float, target: Transform3D) -> bool:
+	_fly_t = minf(_fly_t + delta / PPConfig.PROXY_FLY_S, 1.0)
+	var t := smoothstep(0.0, 1.0, _fly_t)
+	var q := _fly_from.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), t)
+	var b := Basis(q).scaled_local(Vector3.ONE * PPConfig.PROXY_SCALE)
+	global_transform = Transform3D(b, _fly_from.origin.lerp(target.origin, t))
+	return _fly_t >= 1.0
+
+
+func update_arc() -> void:
+	arc.update_arc(world_bounds_center(), source.world_bounds_center())
+
+
+## Mirror the world ghost (child of the house) onto the house proxy.
+func sync_ghost(world_ghost: Ghost) -> void:
+	if ghost == null:
+		return
+	ghost.visible = world_ghost.visible
+	if world_ghost.visible:
+		ghost.mesh = world_ghost.mesh
+		ghost.material_override = world_ghost.material_override
+		ghost.transform = world_ghost.transform
