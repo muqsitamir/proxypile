@@ -8,6 +8,9 @@ var camera: XRCamera3D
 var status: Panel3D
 var prompt: Panel3D
 var dimmer: MeshInstance3D
+var _hint := ""
+var _hint_t := 0.0
+var _prompt_text := ""
 
 
 func setup(p_study: Study, p_camera: XRCamera3D) -> void:
@@ -50,10 +53,28 @@ func _make_dimmer() -> void:
 	camera.add_child(dimmer)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# The step counter changes without a state change.
 	if study != null and study.state == Study.State.STEP:
 		refresh()
+	if _hint_t > 0.0:
+		_hint_t -= delta
+		if _hint_t <= 0.0:
+			prompt.set_text(_prompt_text)
+
+
+## A short hint that temporarily replaces the prompt (e.g. wrong hand).
+func show_hint(t: String, seconds := 3.0) -> void:
+	_hint = t
+	_hint_t = seconds
+	prompt.set_text(_hint)
+
+
+## Sets the prompt unless a hint is showing.
+func set_prompt(t: String) -> void:
+	_prompt_text = t
+	if _hint_t <= 0.0:
+		prompt.set_text(t)
 
 
 func refresh() -> void:
@@ -79,10 +100,8 @@ func refresh() -> void:
 	if study.paused:
 		pr = "Paused"
 	status.set_text(st)
-	prompt.set_text(pr)
+	if study.state != Study.State.TUTORIAL:
+		set_prompt(pr)
 	dimmer.visible = study.state == Study.State.BREAK or study.state == Study.State.END
 
 
-## Show an arbitrary prompt (start screen, tutorial).
-func show_prompt(t: String) -> void:
-	prompt.set_text(t)

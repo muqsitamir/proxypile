@@ -282,6 +282,7 @@ func _run_more5() -> void:
 	check(poses[poses.size() - 1].contains("head") or poses[poses.size() - 1].contains("hand") or poses[poses.size() - 1].contains("proxy"), "pose rows name objects")
 	var js: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("session.json")))
 	check(js["participant"] == "P01" and js["group"] == "A" and js["handedness"] == "right", "session.json fields")
+	check(FileAccess.file_exists(d.path_join("tutorial.csv")), "tutorial diagnostics written")
 	print("  logging checked: " + d)
 	if has_method("_run_more6"):
 		await call("_run_more6")
@@ -398,3 +399,20 @@ func _run_zone() -> void:
 		seen.append(st.tolerance)
 	check(seen == [30.0, 40.0, 20.0], "tolerance cycles 20 -> 30 -> 40 -> 20 (%s)" % [seen])
 	print("  acceptance zone checked")
+	# Wrong hand: right hand points at the baseplate and grips -> hint, no proxy.
+	var pm: ProxyManager = main.proxies
+	var ri: HandInput = main.right_input
+	var ra: XRController3D = main.get_node("XROrigin3D/RightAim")
+	var hints := []
+	st.wrong_hand_hint.connect(func(t): hints.append(t))
+	ri.simulate_tracking = true
+	pm.active = true
+	pm.clear_all()
+	var eye := Vector3(0.2, 1.0, -0.3)
+	ra.global_transform = Transform3D(Basis.looking_at(w.house.world_bounds_center() - eye), eye)
+	(pm.rays["right"] as RayPointer)._set_hover(null)
+	pm._on_grab_started("right")
+	ri.simulate_tracking = false
+	check(hints.size() == 1 and hints[0].contains("LEFT hand for the baseplate"), "wrong-hand hint shown (%s)" % [hints])
+	check(pm.proxies.is_empty(), "no proxy from the wrong hand")
+	print("  wrong-hand hint checked")

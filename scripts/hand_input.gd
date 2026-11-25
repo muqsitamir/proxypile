@@ -78,7 +78,13 @@ func pinch_distance() -> float:
 
 
 ## True when a pose for this hand is available in the current mode.
+## Test hook: treat the controller as tracked (tools/selftest.gd).
+var simulate_tracking := false
+
+
 func is_tracking() -> bool:
+	if simulate_tracking:
+		return true
 	if mode == Mode.HANDS:
 		return _hands_tracking()
 	return aim_node.get_has_tracking_data()

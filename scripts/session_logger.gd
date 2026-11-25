@@ -36,6 +36,21 @@ func setup(p_study: Study, p_proxies: ProxyManager, p_camera: XRCamera3D, left: 
 	study.tolerance_changed.connect(_on_tolerance)
 
 
+## Tutorial diagnostics (not study data): stage, which hand holds what, live and closest errors.
+func on_tutorial_diag(r: Dictionary) -> void:
+	if not enabled:
+		return
+	var path := dir.path_join("tutorial.csv")
+	var keys := ["stage", "technique", "event", "object", "hand", "path", "left", "right", "house_proxy",
+		"target", "err_mm", "err_deg", "err_raw_deg", "closest_mm", "closest_deg", "in_zone"]
+	var cells := PackedStringArray(["%.3f" % study.session_clock])
+	for k in keys:
+		var v = r.get(k, "")
+		cells.append("%.1f" % v if v is float else str(v))
+	var exists := FileAccess.file_exists(path)
+	_write(path, ("" if exists else "t," + ",".join(keys) + "\n") + ",".join(cells) + "\n", exists)
+
+
 func _on_tolerance(v: float) -> void:
 	if not enabled:
 		return

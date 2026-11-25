@@ -6,8 +6,10 @@ extends Node3D
 ## While a brick proxy is held and a baseplate proxy exists, the real brick follows:
 ##   brick = baseplate * (baseplate_proxy^-1 * brick_proxy)
 
-## event in {hover, select, create, grab, release, destroy, fly_to_hand}; path in {ray, touch, ""}.
+## event in {hover, select, create, grab, release, destroy, fly_to_hand, wrong_hand}; path in {ray, touch, ""}.
 signal proxy_event(event: String, object_id: String, hand: String, path: String)
+## Grip pressed while pointing at an object that belongs to the other hand.
+signal wrong_hand(hand: String, object_id: String)
 
 var workshop: Workshop
 var hands := {} # "left"/"right" -> HandInput
@@ -125,6 +127,7 @@ func _on_grab_started(hand: String) -> void:
 	# 2. Ray selection of a far object or a parked proxy.
 	var target: Node3D = (rays[hand] as RayPointer).hovered
 	if target == null:
+		_check_wrong_hand(hand, input)
 		return
 	var obj: Selectable = target if target is Selectable else (target as Proxy).source
 	proxy_event.emit("select", obj.object_id, hand, "ray")
@@ -146,6 +149,21 @@ func _on_grab_started(hand: String) -> void:
 	_attach(p, hand)
 	proxy_event.emit("create", obj.object_id, hand, "ray")
 	proxy_event.emit("grab", obj.object_id, hand, "ray")
+
+
+## The other hand's ray rules applied to this hand's aim: if it hits, the participant
+## used the wrong hand. Reported instead of silently ignored.
+func _check_wrong_hand(hand: String, input: HandInput) -> void:
+	if not input.is_tracking():
+		return
+	var aim := input.aim_transform()
+	var other: RayPointer = rays["left" if hand == "right" else "right"]
+	var hit := other.pick(aim.origin, -aim.basis.z.normalized())
+	if hit == null:
+		return
+	var obj: Selectable = hit if hit is Selectable else (hit as Proxy).source
+	proxy_event.emit("wrong_hand", obj.object_id, hand, "ray")
+	wrong_hand.emit(hand, obj.object_id)
 
 
 func _grab(p: Proxy, hand: String, path: String) -> void:
