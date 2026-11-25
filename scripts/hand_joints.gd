@@ -6,6 +6,9 @@ extends Node3D
 @export_enum("left", "right") var hand: String = "left"
 @export var color: Color = Color(0.3, 0.8, 1.0)
 
+## Set by HandInput: joints are drawn only in hand-tracking mode.
+var enabled := true
+
 var _joints: Array[MeshInstance3D] = []
 
 
@@ -30,7 +33,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var tracker := XRServer.get_tracker("/user/hand_tracker/" + hand) as XRHandTracker
-	if tracker == null or not tracker.has_tracking_data:
+	if not enabled or tracker == null or not tracker.has_tracking_data:
 		visible = false
 		return
 	visible = true

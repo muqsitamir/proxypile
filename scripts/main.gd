@@ -46,6 +46,9 @@ func _ready() -> void:
 	right_input = HandInput.new()
 	right_input.setup("right", $XROrigin3D/RightAim, $XROrigin3D/RightGrip, origin)
 	add_child(right_input)
+	left_input.joints_visual = $XROrigin3D/LeftHandJoints
+	right_input.joints_visual = $XROrigin3D/RightHandJoints
+	set_input_mode(HandInput.Mode.CONTROLLERS)
 	proxies = ProxyManager.new()
 	proxies.name = "ProxyManager"
 	add_child(proxies)
@@ -61,6 +64,12 @@ func _process(_delta: float) -> void:
 	if down and not _menu_was_down:
 		display.toggle()
 	_menu_was_down = down
+
+
+func set_input_mode(m: HandInput.Mode) -> void:
+	left_input.set_mode(m)
+	right_input.set_mode(m)
+	print("ProxyPile: input mode %s" % left_input.mode_name())
 
 
 func recenter() -> void:
