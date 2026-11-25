@@ -27,7 +27,7 @@ These are crossed with two clutter levels: **Low** (3-brick working set, 6 steps
    - the block's two timed cells (6 Low trials × 6 steps, 2 High trials × 18 steps)
    - after each cell: "Take off the headset for a short questionnaire". The scene dims, and **A** continues.
 4. Before every trial: "Press A when ready". The trial clock starts on that press.
-5. In each step, the goal is a bright pulsing white ghost with a white outline and a thin vertical guide beam. The same ghost appears on the baseplate proxy. A thin line from the real brick to the ghost turns from grey to blue as it gets close. In the tutorial and practice only, a live `mm / °` readout floats above the house. The baseplate glows **yellow**, the target brick has a **red** halo, and a grey ghost shows the goal pose. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
+5. In each step, the goal is a bright pulsing white ghost with a white outline and a thin vertical guide beam. The same ghost appears on the baseplate proxy. A thin line from the real brick to the ghost turns from grey to blue as it gets close. In the tutorial and practice only, a live `mm / °` readout floats above the house. The baseplate glows **yellow**, the target brick has a **red** halo. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
 
 Order groups (cells in order; the `|` separates the two proxy blocks):
 
