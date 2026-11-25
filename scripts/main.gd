@@ -13,6 +13,7 @@ var right_input: HandInput
 var proxies: ProxyManager
 var study: Study
 var ui: StudyUI
+var logger: SessionLogger
 
 @onready var origin: XROrigin3D = $XROrigin3D
 @onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
@@ -64,10 +65,27 @@ func _ready() -> void:
 	ui.name = "StudyUI"
 	add_child(ui)
 	ui.setup(study)
+	logger = SessionLogger.new()
+	logger.name = "SessionLogger"
+	add_child(logger)
+	logger.setup(study, proxies, camera, left_input, right_input)
+	display.changed.connect(func(_pt): _sync_log_modes())
 	left_input.confirmed.connect(study.confirm)
 	right_input.confirmed.connect(study.confirm)
 	# Until the start screen exists (milestone 10): participant 1, right-handed.
-	study.start_session(1)
+	start_session(1, "right")
+
+
+func start_session(participant: int, handedness: String) -> void:
+	proxies.set_preferred_hand(handedness)
+	_sync_log_modes()
+	logger.begin(participant, PPConfig.group_for(participant), handedness)
+	study.start_session(participant)
+
+
+func _sync_log_modes() -> void:
+	if logger != null:
+		logger.set_modes(left_input.mode_name(), "passthrough" if display.passthrough else "VR")
 
 
 var _menu_was_down := false
@@ -85,6 +103,7 @@ func set_input_mode(m: HandInput.Mode) -> void:
 	left_input.set_mode(m)
 	right_input.set_mode(m)
 	print("ProxyPile: input mode %s" % left_input.mode_name())
+	_sync_log_modes()
 
 
 func recenter() -> void:

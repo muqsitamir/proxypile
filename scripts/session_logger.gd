@@ -1,0 +1,182 @@
+class_name SessionLogger
+extends Node
+## Writes one folder per session:
+##   <root>/sessions/<pid>_<yyyymmdd-hhmmss>/session.json, events.csv, steps.csv, poses.csv
+## On the Quest <root> is the app's external files folder, so logs can be pulled with
+##   adb pull /sdcard/Android/data/org.proxypile.app/files/sessions
+## (falls back to user:// if that folder cannot be written). Buffers are flushed after every trial.
+
+const ANDROID_ROOT := "/sdcard/Android/data/org.proxypile.app/files"
+const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path"
+const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,input_mode,display_mode"
+const POSES_HEADER := "t,trial,step,practice,object,px,py,pz,qx,qy,qz,qw"
+
+var dir := ""
+var session := {}
+var study: Study
+var proxies: ProxyManager
+var camera: XRCamera3D
+var hands := {}
+var input_mode := "controllers"
+var display_mode := "VR"
+var enabled := false
+
+var _events := PackedStringArray()
+var _steps := PackedStringArray()
+var _poses := PackedStringArray()
+var _pose_timer := 0.0
+
+
+func setup(p_study: Study, p_proxies: ProxyManager, p_camera: XRCamera3D, left: HandInput, right: HandInput) -> void:
+	study = p_study
+	proxies = p_proxies
+	camera = p_camera
+	hands = {"left": left, "right": right}
+	study.logged_event.connect(_on_event)
+	study.step_finished.connect(_on_step)
+	study.trial_finished.connect(func(_seg, _done): flush())
+
+
+## Creates the session folder and session.json. Returns the folder path.
+func begin(participant: int, group: String, handedness: String) -> String:
+	var stamp := Time.get_datetime_string_from_system(false, false).replace("-", "").replace(":", "").replace("T", "-")
+	var name := "%s_%s" % [PPConfig.participant_label(participant), stamp]
+	dir = ""
+	if OS.get_name() == "Android":
+		dir = _try_dir(ANDROID_ROOT.path_join("sessions").path_join(name))
+	if dir == "":
+		dir = _try_dir(ProjectSettings.globalize_path("user://sessions").path_join(name))
+	session = {
+		"participant": PPConfig.participant_label(participant),
+		"group": group,
+		"build_version": PPConfig.BUILD_VERSION,
+		"date": Time.get_datetime_string_from_system(false, true),
+		"handedness": handedness,
+		"input_mode": input_mode,
+		"display_mode": display_mode,
+		"device": OS.get_model_name(),
+		"godot": Engine.get_version_info()["string"],
+		"accept_pos_mm": PPConfig.ACCEPT_POS_MM,
+		"accept_angle_deg": PPConfig.ACCEPT_ANGLE_DEG,
+		"proxy_scale": PPConfig.PROXY_SCALE,
+		"mode_changes": [],
+	}
+	_write(dir.path_join("events.csv"), EVENTS_HEADER + "\n", false)
+	_write(dir.path_join("steps.csv"), STEPS_HEADER + "\n", false)
+	_write(dir.path_join("poses.csv"), POSES_HEADER + "\n", false)
+	_write_session()
+	enabled = true
+	print("ProxyPile: logging to %s" % dir)
+	return dir
+
+
+func _try_dir(path: String) -> String:
+	if DirAccess.make_dir_recursive_absolute(path) != OK:
+		return ""
+	var f := FileAccess.open(path.path_join(".probe"), FileAccess.WRITE)
+	if f == null:
+		return ""
+	f.close()
+	DirAccess.remove_absolute(path.path_join(".probe"))
+	return path
+
+
+func set_modes(p_input: String, p_display: String) -> void:
+	if p_input == input_mode and p_display == display_mode:
+		return
+	input_mode = p_input
+	display_mode = p_display
+	if enabled:
+		session["input_mode"] = input_mode
+		session["display_mode"] = display_mode
+		(session["mode_changes"] as Array).append({"t": study.session_clock, "input_mode": input_mode, "display_mode": display_mode})
+		_write_session()
+
+
+func _write_session() -> void:
+	_write(dir.path_join("session.json"), JSON.stringify(session, "  ") + "\n", false)
+
+
+func _on_event(r: Dictionary) -> void:
+	if not enabled:
+		return
+	_events.append("%.4f,%.4f,%s,%d,%d,%s,%s,%s,%s" % [r["t"], r["trial_t"], r["trial"], r["step"],
+		1 if r["practice"] else 0, r["event"], r["object"], r["hand"], r["path"]])
+
+
+func _on_step(r: Dictionary) -> void:
+	if not enabled:
+		return
+	var s := study.seg
+	_steps.append(",".join(PackedStringArray([
+		session["participant"], session["group"], s["technique"], s["clutter"], s["cell"],
+		r["trial_id"], str(s["index"]), "1" if s["practice"] else "0", str(r["step"]), r["brick"], r["slot"],
+		"%.4f" % r["step_time"], "%.4f" % r["selection_time"], "%.4f" % r["manipulation_time"],
+		str(r["wrong_grabs"]), str(r["regrabs"]), str(r["proxies_created"]), str(r["proxies_standing"]),
+		"%.2f" % r["distance_mm"], "%.2f" % r["angle_deg"], input_mode, display_mode,
+	])))
+
+
+func _process(delta: float) -> void:
+	if not enabled or study.paused:
+		return
+	if study.state != Study.State.STEP and study.state != Study.State.STEP_DONE:
+		return
+	_pose_timer += delta
+	var period := 1.0 / PPConfig.POSE_RATE_HZ
+	if _pose_timer < period:
+		return
+	_pose_timer = fmod(_pose_timer, period)
+	_pose("head", camera.global_transform)
+	for h in hands:
+		_pose(h + "_hand", (hands[h] as HandInput).grab_transform())
+	for p in proxies.proxies:
+		if is_instance_valid(p):
+			_pose("proxy_" + p.source.object_id, p.global_transform)
+
+
+func _pose(obj: String, xf: Transform3D) -> void:
+	var q := xf.basis.orthonormalized().get_rotation_quaternion()
+	var o := xf.origin
+	_poses.append("%.4f,%s,%d,%d,%s,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f" % [study.session_clock,
+		study.seg.get("trial", {}).get("id", ""), study.step_index + 1, 1 if study.seg.get("practice", false) else 0,
+		obj, o.x, o.y, o.z, q.x, q.y, q.z, q.w])
+
+
+## Append buffered rows to the files.
+func flush() -> void:
+	if not enabled:
+		return
+	_append("events.csv", _events)
+	_append("steps.csv", _steps)
+	_append("poses.csv", _poses)
+	_events.clear()
+	_steps.clear()
+	_poses.clear()
+
+
+func _append(file: String, rows: PackedStringArray) -> void:
+	if rows.is_empty():
+		return
+	_write(dir.path_join(file), "\n".join(rows) + "\n", true)
+
+
+func _write(path: String, text: String, append: bool) -> void:
+	var f: FileAccess
+	if append and FileAccess.file_exists(path):
+		f = FileAccess.open(path, FileAccess.READ_WRITE)
+		if f != null:
+			f.seek_end()
+	else:
+		f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		push_error("ProxyPile: cannot write %s (%s)" % [path, error_string(FileAccess.get_open_error())])
+		return
+	f.store_string(text)
+	f.close()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED \
+			or what == NOTIFICATION_PREDELETE:
+		flush()
