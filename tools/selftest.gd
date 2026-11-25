@@ -142,3 +142,55 @@ func _run_more2() -> void:
 	print("  permanent proxies checked")
 	if has_method("_run_more3"):
 		await call("_run_more3")
+
+
+func _set_joint(t: XRHandTracker, j: XRHandTracker.HandJoint, pos: Vector3) -> void:
+	t.set_hand_joint_transform(j, Transform3D(Basis.IDENTITY, pos))
+	t.set_hand_joint_flags(j, XRHandTracker.HAND_JOINT_FLAG_POSITION_VALID | XRHandTracker.HAND_JOINT_FLAG_ORIENTATION_VALID)
+
+
+func _run_more3() -> void:
+	var li: HandInput = main.left_input
+	var t := XRHandTracker.new()
+	t.name = &"/user/hand_tracker/left"
+	t.hand = XRPositionalTracker.TRACKER_HAND_LEFT
+	t.has_tracking_data = true
+	XRServer.add_tracker(t)
+	_set_joint(t, XRHandTracker.HAND_JOINT_PALM, Vector3(-0.2, 1.0, -0.3))
+	_set_joint(t, XRHandTracker.HAND_JOINT_INDEX_FINGER_PHALANX_PROXIMAL, Vector3(-0.2, 1.0, -0.38))
+	_set_joint(t, XRHandTracker.HAND_JOINT_THUMB_TIP, Vector3(-0.17, 1.0, -0.4))
+	_set_joint(t, XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP, Vector3(-0.2, 1.0, -0.42))
+	main.set_input_mode(HandInput.Mode.HANDS)
+	var starts := [0]
+	var ends := [0]
+	var confirms := [0]
+	li.grab_started.connect(func(): starts[0] += 1)
+	li.grab_ended.connect(func(): ends[0] += 1)
+	li.confirmed.connect(func(): confirms[0] += 1)
+	await process_frame
+	await process_frame
+	check(li.is_tracking(), "hand mode tracks the fake hand")
+	var dir := -li.aim_transform().basis.z
+	check(dir.distance_to(Vector3(0, 0, -1)) < 0.01, "hand aim points palm -> index knuckle")
+	# Pinch at 1.5 cm: press.
+	_set_joint(t, XRHandTracker.HAND_JOINT_THUMB_TIP, Vector3(-0.2, 1.0, -0.4))
+	_set_joint(t, XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP, Vector3(-0.2, 1.0, -0.415))
+	await process_frame
+	await process_frame
+	check(starts[0] == 1 and li.grab_pressed, "pinch < 2 cm presses")
+	# 2.5 cm: still held (hysteresis).
+	_set_joint(t, XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP, Vector3(-0.2, 1.0, -0.425))
+	await process_frame
+	await process_frame
+	check(li.grab_pressed and ends[0] == 0, "pinch 2.5 cm stays held")
+	await _wait(1.1)
+	check(confirms[0] == 1, "left pinch held 1 s confirms once")
+	_set_joint(t, XRHandTracker.HAND_JOINT_INDEX_FINGER_TIP, Vector3(-0.2, 1.0, -0.435))
+	await process_frame
+	await process_frame
+	check(not li.grab_pressed and ends[0] == 1, "pinch > 3 cm releases")
+	main.set_input_mode(HandInput.Mode.CONTROLLERS)
+	XRServer.remove_tracker(t)
+	print("  hand tracking input checked")
+	if has_method("_run_more4"):
+		await call("_run_more4")
