@@ -274,7 +274,6 @@ func _end_trial(completed: bool) -> void:
 
 func set_paused(p: bool) -> void:
 	paused = p
-	proxies.active = not p and state in [State.STEP, State.STEP_DONE]
 	_log("pause" if p else "resume", "", "", "")
 	state_changed.emit()
 

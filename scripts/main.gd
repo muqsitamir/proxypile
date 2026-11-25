@@ -14,6 +14,8 @@ var proxies: ProxyManager
 var study: Study
 var ui: StudyUI
 var logger: SessionLogger
+var start_screen: StartScreen
+var menu: ExperimenterMenu
 
 @onready var origin: XROrigin3D = $XROrigin3D
 @onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
@@ -64,19 +66,27 @@ func _ready() -> void:
 	ui = StudyUI.new()
 	ui.name = "StudyUI"
 	add_child(ui)
-	ui.setup(study)
+	ui.setup(study, camera)
 	logger = SessionLogger.new()
 	logger.name = "SessionLogger"
 	add_child(logger)
 	logger.setup(study, proxies, camera, left_input, right_input)
 	display.changed.connect(func(_pt): _sync_log_modes())
-	left_input.confirmed.connect(study.confirm)
-	right_input.confirmed.connect(study.confirm)
-	# Until the start screen exists (milestone 10): participant 1, right-handed.
-	start_session(1, "right")
+	start_screen = StartScreen.new()
+	start_screen.name = "StartScreen"
+	add_child(start_screen)
+	start_screen.started.connect(start_session)
+	menu = ExperimenterMenu.new()
+	menu.name = "ExperimenterMenu"
+	add_child(menu)
+	menu.chosen.connect(_on_menu)
+	left_input.confirmed.connect(_on_confirm)
+	right_input.confirmed.connect(_on_confirm)
+	proxies.active = false
 
 
 func start_session(participant: int, handedness: String) -> void:
+	recenter()
 	proxies.set_preferred_hand(handedness)
 	_sync_log_modes()
 	logger.begin(participant, PPConfig.group_for(participant), handedness)
@@ -88,15 +98,60 @@ func _sync_log_modes() -> void:
 		logger.set_modes(left_input.mode_name(), "passthrough" if display.passthrough else "VR")
 
 
-var _menu_was_down := false
+func _process(delta: float) -> void:
+	start_screen.handle(left_input, right_input, delta)
+	var was_open := menu.is_open
+	menu.handle(left_input, right_input, camera.global_transform, delta)
+	if menu.is_open != was_open:
+		_menu_labels()
+		_update_proxy_activity()
 
 
-func _process(_delta: float) -> void:
-	# Temporary debug switch until the experimenter menu exists: left menu button.
-	var down: bool = ($XROrigin3D/LeftGrip as XRController3D).is_button_pressed("menu_button")
-	if down and not _menu_was_down:
-		display.toggle()
-	_menu_was_down = down
+## A (or the left-hand pinch hold) goes to whichever screen is in front.
+func _on_confirm() -> void:
+	if menu.is_open:
+		menu.confirm()
+	elif start_screen.active:
+		start_screen.confirm()
+	else:
+		study.confirm()
+		_update_proxy_activity()
+
+
+func _on_menu(item: String) -> void:
+	match item:
+		"pause":
+			study.set_paused(not study.paused)
+		"restart":
+			study.restart_trial()
+		"skip":
+			study.skip_trial()
+		"display":
+			display.toggle()
+		"input":
+			set_input_mode(HandInput.Mode.HANDS if left_input.mode == HandInput.Mode.CONTROLLERS else HandInput.Mode.CONTROLLERS)
+	_menu_labels()
+	_update_proxy_activity()
+
+
+func _menu_labels() -> void:
+	menu.labels = {
+		"pause": "Resume" if study.paused else "Pause",
+		"restart": "Restart trial",
+		"skip": "Skip trial",
+		"display": "Switch to VR" if display.passthrough else "Switch to passthrough",
+		"input": "Switch to controllers" if left_input.mode == HandInput.Mode.HANDS else "Switch to hands",
+		"close": "Close",
+	}
+	if menu.is_open:
+		menu._refresh()
+
+
+## Proxies can be grabbed only during a step, not paused, with the menu closed.
+func _update_proxy_activity() -> void:
+	proxies.active = not menu.is_open and not study.paused \
+		and (study.state == Study.State.STEP or study.state == Study.State.STEP_DONE \
+		or study.state == Study.State.TUTORIAL)
 
 
 func set_input_mode(m: HandInput.Mode) -> void:
@@ -145,6 +200,16 @@ func _on_pose_recentered() -> void:
 
 ## Desktop-only hook for tools/shot.gd. Not used in the study.
 func debug_setup(what: String) -> void:
+	if what == "ready" or what == "step" or what == "break" or what == "menu":
+		start_screen.confirm()
+		if what != "ready":
+			study.confirm()
+		if what == "break":
+			study.seg = {"type": "break", "technique": "T"}
+			study._set_state(Study.State.BREAK)
+		if what == "menu":
+			_menu_labels()
+			menu.open(camera.global_transform)
 	if what == "halos":
 		var w := workshop
 		w.house.set_task_halo(PPConfig.HALO_ANCHOR)
