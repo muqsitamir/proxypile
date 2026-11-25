@@ -15,20 +15,24 @@ config/description="ProxyPile: AR/VR research project for Meta Quest 3S."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
+config/version="0.2.0"
 
 [display]
 
 window/vsync/vsync_mode=0
 
+[dotnet]
+
+project/assembly_name="ProxyPile"
+
 [physics]
 
-3d/physics_engine="Jolt Physics"
 common/physics_ticks_per_second=90
+3d/physics_engine="Jolt Physics"
 
 [rendering]
 
 renderer/rendering_method="mobile"
-renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
 
@@ -43,3 +47,4 @@ openxr/extensions/hand_tracking_unobstructed_data_source=true
 openxr/extensions/hand_tracking_controller_data_source=true
 openxr/extensions/hand_interaction_profile=true
 shaders/enabled=true
+openxr/extensions/meta/passthrough=true

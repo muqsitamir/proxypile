@@ -1,10 +1,15 @@
 extends Node3D
-## Entry point. Starts the OpenXR session and picks the best refresh rate.
+## Entry point. Starts the OpenXR session, builds the workshop and runs the study.
 
-## Preferred headset refresh rate. Quest 3S supports 72, 90 and 120 Hz.
+## Preferred headset refresh rate. Quest 3S supports 72, 80, 90 and 120 Hz.
 @export var target_refresh_rate: float = 90.0
 
 var xr_interface: OpenXRInterface
+var room: Room
+var display: DisplayMode
+
+@onready var origin: XROrigin3D = $XROrigin3D
+@onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
 
 
 func _ready() -> void:
@@ -18,8 +23,33 @@ func _ready() -> void:
 		xr_interface.session_visible.connect(_on_session_visible)
 		xr_interface.session_focussed.connect(_on_session_focussed)
 		xr_interface.session_stopping.connect(_on_session_stopping)
+		xr_interface.pose_recentered.connect(_on_pose_recentered)
 	else:
 		push_warning("ProxyPile: OpenXR not initialised. Is a headset or simulator connected?")
+
+	room = Room.new()
+	room.name = "Room"
+	add_child(room)
+	display = DisplayMode.new()
+	display.name = "DisplayMode"
+	add_child(display)
+	display.setup(room, $WorldEnvironment.environment)
+
+
+var _menu_was_down := false
+
+
+func _process(_delta: float) -> void:
+	# Temporary debug switch until the experimenter menu exists: left menu button.
+	var down: bool = ($XROrigin3D/LeftGrip as XRController3D).is_button_pressed("menu_button")
+	if down and not _menu_was_down:
+		display.toggle()
+	_menu_was_down = down
+
+
+func recenter() -> void:
+	# Put the participant's head at the seat (world origin), facing the table.
+	XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 
 
 func _on_session_begun() -> void:
@@ -33,6 +63,8 @@ func _on_session_begun() -> void:
 		xr_interface.display_refresh_rate = rate
 		Engine.physics_ticks_per_second = int(rate)
 	print("ProxyPile: session begun at %s Hz (available: %s)" % [rate, rates])
+	print("ProxyPile: passthrough supported: %s" % display.is_supported())
+	recenter()
 
 
 func _on_session_visible() -> void:
@@ -46,3 +78,7 @@ func _on_session_focussed() -> void:
 
 func _on_session_stopping() -> void:
 	print("ProxyPile: session stopping")
+
+
+func _on_pose_recentered() -> void:
+	recenter()
