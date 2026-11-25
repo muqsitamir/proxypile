@@ -119,12 +119,14 @@ func _advance() -> void:
 		_setup_round()
 	if stages[stage] == "done":
 		workshop.ghost.hide_ghost()
+		study.cue.hide_cue()
 		workshop.house.set_task_halo(Color(0, 0, 0, 0))
 		for b in workshop.bricks:
 			b.set_task_halo(Color(0, 0, 0, 0))
 
 
 func _placed() -> void:
+	study.cue.hide_cue()
 	study._click.play()
 	for h in study.hands:
 		(study.hands[h] as HandInput).haptic(0.8, 0.12)
@@ -167,6 +169,7 @@ func confirm() -> void:
 	if stages[stage] != "done":
 		return
 	proxies.clear_all()
+	study.cue.hide_cue()
 	for b in workshop.bricks:
 		b.visible = true
 	workshop.reset_bricks()

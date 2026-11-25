@@ -24,7 +24,6 @@ func _ready() -> void:
 	house.global_transform = room.table_top_transform.translated(Vector3(0, PPConfig.PLATE_HEIGHT, 0))
 	_spawn_shelf_bricks()
 	ghost = Ghost.new()
-	ghost.name = "Ghost"
 	house.add_child(ghost)
 
 

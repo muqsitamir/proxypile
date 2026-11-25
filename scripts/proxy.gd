@@ -13,7 +13,7 @@ var hand := ""
 var grab_offset := Transform3D.IDENTITY
 var halo: Halo
 var arc: ProxyArc
-var ghost: MeshInstance3D # house proxy only: copy of the current ghost
+var ghost: Ghost # house proxy only: mirrors the current world ghost
 var _materials: Array[StandardMaterial3D] = []
 var _opacity := 1.0
 var _fly_from := Transform3D.IDENTITY
@@ -45,9 +45,7 @@ func build(p_source: Selectable) -> void:
 	arc = ProxyArc.new()
 	add_child(arc)
 	if source is House:
-		ghost = MeshInstance3D.new()
-		ghost.name = "Ghost"
-		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ghost = Ghost.new()
 		add_child(ghost)
 	set_opacity(1.0)
 
@@ -116,8 +114,7 @@ func update_arc() -> void:
 func sync_ghost(world_ghost: Ghost) -> void:
 	if ghost == null:
 		return
-	ghost.visible = world_ghost.visible
 	if world_ghost.visible:
-		ghost.mesh = world_ghost.mesh
-		ghost.material_override = world_ghost.material_override
-		ghost.transform = world_ghost.transform
+		ghost.show_at(world_ghost.shape, world_ghost.transform)
+	else:
+		ghost.hide_ghost()
