@@ -54,6 +54,22 @@ func _build() -> void:
 	roof_frame = Transform3D(tilt, centre)
 
 
+## The anchor halo outlines the baseplate only: a box around the whole
+## (non-convex) house would show its inside faces.
+func halo_bounds() -> AABB:
+	var plate := parts[0]
+	return plate.transform * plate.mesh.get_aabb()
+
+
+## The baseplate itself also glows in the halo colour, since the table hides most of its outline.
+func _apply_halo() -> void:
+	super._apply_halo()
+	var m := parts[0].material_override as StandardMaterial3D
+	m.emission_enabled = task_halo.a > 0.0
+	m.emission = task_halo
+	m.emission_energy_multiplier = 0.35
+
+
 func _slot(id: String, category: String, xform: Transform3D) -> void:
 	slots.append({"id": id, "category": category, "xform": xform})
 

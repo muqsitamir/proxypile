@@ -10,6 +10,8 @@ var room: Room
 var house: House
 var bricks: Array[Brick] = []
 var bricks_by_id := {}
+## Ghost of the current target at its goal slot (child of the house).
+var ghost: Ghost
 
 
 func _ready() -> void:
@@ -21,6 +23,9 @@ func _ready() -> void:
 	add_child(house)
 	house.global_transform = room.table_top_transform.translated(Vector3(0, PPConfig.PLATE_HEIGHT, 0))
 	_spawn_shelf_bricks()
+	ghost = Ghost.new()
+	ghost.name = "Ghost"
+	house.add_child(ghost)
 
 
 func _spawn_shelf_bricks() -> void:

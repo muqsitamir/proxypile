@@ -88,6 +88,16 @@ func _on_pose_recentered() -> void:
 
 ## Desktop-only hook for tools/shot.gd. Not used in the study.
 func debug_setup(what: String) -> void:
+	if what == "halos":
+		var w := workshop
+		w.house.set_task_halo(PPConfig.HALO_ANCHOR)
+		w.bricks_by_id["B05"].set_task_halo(PPConfig.HALO_TARGET)
+		w.bricks_by_id["B06"].set_hovered(true)
+		w.bricks_by_id["B08"].set_task_halo(PPConfig.HALO_IN_ZONE)
+		w.bricks_by_id["B01"].set_task_halo(PPConfig.HALO_PARKED)
+		w.ghost.show_at("2x2", w.house.slot_by_id("W02")["xform"])
+		var b: Brick = w.bricks_by_id["B05"]
+		b.global_transform = w.house.slot_world("W02").translated_local(Vector3(0.015, 0.0, 0.01))
 	if what == "slots":
 		var shapes := ["2x4", "1x2", "2x2", "1x4", "2x3"]
 		var i := 0
