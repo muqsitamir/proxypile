@@ -12,6 +12,7 @@ signal step_finished(row: Dictionary)
 signal trial_started(seg: Dictionary)
 signal trial_finished(seg: Dictionary, completed: bool)
 signal state_changed
+signal wrong_hand_hint(text: String)
 
 enum State { IDLE, TUTORIAL, READY, STEP, STEP_DONE, BREAK, END }
 
@@ -248,6 +249,10 @@ func _proxy_halo(p: Proxy) -> Color:
 
 
 func _on_proxy_event(event: String, object_id: String, hand: String, path: String) -> void:
+	if event == "wrong_hand":
+		var right_hand := "LEFT" if hand == "right" else "RIGHT"
+		var what := "baseplate" if object_id == "baseplate" else "bricks"
+		wrong_hand_hint.emit("Use your %s hand for the %s." % [right_hand, what])
 	if tutorial != null and state == State.TUTORIAL:
 		tutorial.call("on_proxy_event", event, object_id, hand, path)
 		return

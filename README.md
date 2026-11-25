@@ -27,7 +27,7 @@ These are crossed with two clutter levels: **Low** (3-brick working set, 6 steps
    - the block's two timed cells (6 Low trials × 6 steps, 2 High trials × 18 steps)
    - after each cell: "Take off the headset for a short questionnaire". The scene dims, and **A** continues.
 4. Before every trial: "Press A when ready". The trial clock starts on that press.
-5. In each step, the baseplate glows **yellow**, the target brick has a **red** halo, and a grey ghost shows the goal pose. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
+5. In each step, the goal is a bright pulsing white ghost with a white outline and a thin vertical guide beam. The same ghost appears on the baseplate proxy. A thin line from the real brick to the ghost turns from grey to blue as it gets close. In the tutorial and practice only, a live `mm / °` readout floats above the house. The baseplate glows **yellow**, the target brick has a **red** halo, and a grey ghost shows the goal pose. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
 
 Order groups (cells in order; the `|` separates the two proxy blocks):
 
@@ -49,6 +49,7 @@ Hold **both thumbstick clicks for 2 s**. Use the thumbstick up/down to move and 
 - Skip trial
 - Switch to passthrough / VR. Passthrough hides the room shell and keeps the table, shelf and bricks. It falls back to VR if passthrough is unsupported.
 - Switch to hands / controllers
+- Tolerance: cycles the acceptance zone through 20 → 30 → 40 (mm and deg) for piloting. The default is 20. The active value is logged in `session.json` (with every change) and in `steps.csv`.
 - Close
 
 The menu always reads the controllers, so in hand-tracking mode the experimenter picks up a controller to use it.
@@ -72,6 +73,7 @@ Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed afte
 | `session.json` | participant, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
 | `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab, step_done`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
 | `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs, regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode |
+| `tutorial.csv` | diagnostics only, not study data: about 2 rows per second during the tutorial (stage, which hand holds which proxy, live and closest distance/angle errors) plus every tutorial proxy event |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
 
 On the Quest the folder is `user://sessions`, which is the app's internal storage (`/data/user/10/org.proxypile.app/files/sessions`). The Quest runs apps as Android user 10, and adb cannot read that user's `/sdcard/Android/data`, so pull the logs from the debug build with:
@@ -91,7 +93,8 @@ Definitions:
 - **manipulation time**: step time minus selection time.
 - **wrong grab**: grabbing a proxy of a non-target brick.
 - **regrab**: grabbing the target or baseplate proxy again within the same step.
-- **angular error**: the smallest error over the brick's yaw symmetries (180°, or 90° for 2×2).
+- **angular error**: the smallest error over the brick's symmetric turns about its own up axis (1×2, 1×4, 2×3, 2×4: 0/180°; 2×2: 0/90/180/270°). `angle_raw_deg` holds the unsymmetrised error.
+- **wrong_hand** event: grip pressed while pointing at an object that belongs to the other hand. The participant sees a 3 s hint.
 
 ## Code map
 

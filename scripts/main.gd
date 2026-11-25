@@ -76,6 +76,8 @@ func _ready() -> void:
 	add_child(logger)
 	logger.setup(study, proxies, camera, left_input, right_input)
 	logger.probe()
+	tutorial.diag.connect(logger.on_tutorial_diag)
+	study.wrong_hand_hint.connect(func(t: String): ui.show_hint(t, 3.0))
 	display.changed.connect(func(_pt): _sync_log_modes())
 	start_screen = StartScreen.new()
 	start_screen.name = "StartScreen"
