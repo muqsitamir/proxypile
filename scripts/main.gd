@@ -133,6 +133,8 @@ func _on_menu(item: String) -> void:
 			study.skip_trial()
 		"display":
 			display.toggle()
+		"tolerance":
+			study.cycle_tolerance()
 		"input":
 			set_input_mode(HandInput.Mode.HANDS if left_input.mode == HandInput.Mode.CONTROLLERS else HandInput.Mode.CONTROLLERS)
 	_menu_labels()
@@ -146,6 +148,7 @@ func _menu_labels() -> void:
 		"skip": "Skip trial",
 		"display": "Switch to VR" if display.passthrough else "Switch to passthrough",
 		"input": "Switch to controllers" if left_input.mode == HandInput.Mode.HANDS else "Switch to hands",
+		"tolerance": "Tolerance: %d mm / %d deg" % [study.tolerance, study.tolerance],
 		"close": "Close",
 	}
 	if menu.is_open:

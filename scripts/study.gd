@@ -29,13 +29,20 @@ var step_index := -1 # 0-based within the trial
 var target: Brick
 var slot_id := ""
 var in_zone := false
-var last_errors := Vector2.ZERO # x = mm, y = deg
+## x = distance mm, y = angle deg (smallest over the brick's yaw symmetries), z = raw angle deg.
+var last_errors := Vector3.ZERO
+## Acceptance zone in mm and deg (same number for both). Default PPConfig; the
+## experimenter menu cycles it through PPConfig.TOLERANCE_STEPS for piloting.
+var tolerance := PPConfig.ACCEPT_POS_MM
+signal tolerance_changed(value: float)
 
 ## Clocks in seconds. session_clock runs always; trial_clock stops while paused.
 var session_clock := 0.0
 var trial_clock := 0.0
 var _step: Dictionary = {}
 var _done_timer := 0.0
+## Smallest distance / angle reached in the current step or tutorial round (diagnostics).
+var _closest := Vector2(INF, INF)
 var _click: ClickSound
 ## Set by Tutorial while it runs; Study then only routes events.
 var tutorial: Node = null
@@ -146,6 +153,7 @@ func _begin_step(i: int) -> void:
 	target.set_task_halo(PPConfig.HALO_TARGET)
 	workshop.ghost.show_at(target.shape, workshop.house.slot_by_id(slot_id)["xform"])
 	in_zone = false
+	_closest = Vector2(INF, INF)
 	_step = {
 		"start": trial_clock, "selection_time": -1.0, "wrong_grabs": 0, "regrabs": 0,
 		"created": 0, "grabs": {},
@@ -160,7 +168,7 @@ func _process(delta: float) -> void:
 	if state in [State.STEP, State.STEP_DONE, State.READY]:
 		trial_clock += delta if state != State.READY else 0.0
 	if state == State.STEP:
-		_update_zone()
+		update_zone()
 		_check_selection_done()
 	elif state == State.STEP_DONE:
 		_done_timer -= delta
@@ -171,26 +179,43 @@ func _process(delta: float) -> void:
 				_end_trial(true)
 
 
-## Position error (mm) and angle error (deg) of a brick against a slot.
-## The angle is the smallest over the brick's yaw symmetries (180 deg, or 90 for square bricks).
-static func pose_errors(brick: Brick, goal: Transform3D) -> Vector2:
+## Errors of a brick against a goal pose: x = position error (mm), y = angle error (deg)
+## as the smallest over the brick's symmetric equivalents about its own up axis
+## (1x2, 1x4, 2x3, 2x4: 0/180 deg; 2x2: 0/90/180/270 deg), z = raw angle error (deg).
+static func pose_errors(brick: Brick, goal: Transform3D) -> Vector3:
 	var cur := brick.global_transform
 	var dist_mm := cur.origin.distance_to(goal.origin) * 1000.0
 	var q := cur.basis.orthonormalized().get_rotation_quaternion()
-	var best := INF
+	var g0 := goal.basis.orthonormalized()
+	var raw := rad_to_deg(q.angle_to(g0.get_rotation_quaternion()))
+	var best := raw
 	var sym := brick.yaw_symmetry()
-	for k in sym:
-		var g := goal.basis.orthonormalized() * Basis(Vector3.UP, TAU * k / sym)
+	for k in range(1, sym):
+		var g := g0 * Basis(Vector3.UP, TAU * k / sym)
 		best = minf(best, rad_to_deg(q.angle_to(g.get_rotation_quaternion())))
-	return Vector2(dist_mm, best)
+	return Vector3(dist_mm, best, raw)
 
 
-func _update_zone() -> void:
+func is_in_zone(e: Vector3) -> bool:
+	return e.x < tolerance and e.y < tolerance
+
+
+func cycle_tolerance() -> void:
+	var steps: Array = PPConfig.TOLERANCE_STEPS
+	tolerance = steps[(steps.find(tolerance) + 1) % steps.size()]
+	print("ProxyPile: tolerance %d mm / %d deg" % [tolerance, tolerance])
+	_log("tolerance_%d" % int(tolerance), "", "", "")
+	tolerance_changed.emit(tolerance)
+
+
+## Updates last_errors / in_zone for the current target and recolours its halo.
+func update_zone() -> void:
 	last_errors = pose_errors(target, workshop.house.slot_world(slot_id))
-	var z := last_errors.x < PPConfig.ACCEPT_POS_MM and last_errors.y < PPConfig.ACCEPT_ANGLE_DEG
+	var z := is_in_zone(last_errors)
 	if z != in_zone:
 		in_zone = z
 		target.set_task_halo(PPConfig.HALO_IN_ZONE if z else PPConfig.HALO_TARGET)
+	_closest = Vector2(minf(_closest.x, last_errors.x), minf(_closest.y, last_errors.y))
 
 
 ## Selection is done once the target's brick proxy is held and a baseplate proxy exists
@@ -236,7 +261,7 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 				_step["grabs"][object_id] = n + 1
 		"release":
 			if object_id == target.object_id:
-				_update_zone()
+				update_zone()
 				if in_zone:
 					_finish_step()
 
@@ -252,13 +277,14 @@ func _finish_step() -> void:
 		"step_time": step_time, "selection_time": sel, "manipulation_time": step_time - sel,
 		"wrong_grabs": _step["wrong_grabs"], "regrabs": _step["regrabs"],
 		"proxies_created": _step["created"], "proxies_standing": proxies.standing_count(),
-		"distance_mm": last_errors.x, "angle_deg": last_errors.y,
+		"distance_mm": last_errors.x, "angle_deg": last_errors.y, "angle_raw_deg": last_errors.z,
+		"tolerance": tolerance,
 	}
 	_click.play()
 	for h in hands:
 		(hands[h] as HandInput).haptic(0.8, 0.12)
 	_log("step_done", target.object_id, proxies.preferred_hand, "")
-	print("ProxyPile: step %d done in %.2f s (%.1f mm, %.1f deg)" % [step_index + 1, step_time, last_errors.x, last_errors.y])
+	print("ProxyPile: step %d done in %.2f s (%.1f mm, %.1f deg, raw %.1f deg)" % [step_index + 1, step_time, last_errors.x, last_errors.y, last_errors.z])
 	step_finished.emit(row)
 	target.set_task_halo(Color(0, 0, 0, 0))
 	workshop.ghost.hide_ghost()

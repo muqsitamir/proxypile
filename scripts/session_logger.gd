@@ -6,7 +6,7 @@ extends Node
 ## user 10, whose external storage adb cannot read, so pull logs from a debug build with
 ## tools/pull_logs.sh (adb run-as). Buffers are flushed after every trial.
 const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path"
-const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,input_mode,display_mode"
+const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,angle_raw_deg,tolerance_mm_deg,input_mode,display_mode"
 const POSES_HEADER := "t,trial,step,practice,object,px,py,pz,qx,qy,qz,qw"
 
 var dir := ""
@@ -33,6 +33,16 @@ func setup(p_study: Study, p_proxies: ProxyManager, p_camera: XRCamera3D, left: 
 	study.logged_event.connect(_on_event)
 	study.step_finished.connect(_on_step)
 	study.trial_finished.connect(func(_seg, _done): flush())
+	study.tolerance_changed.connect(_on_tolerance)
+
+
+func _on_tolerance(v: float) -> void:
+	if not enabled:
+		return
+	session["accept_pos_mm"] = v
+	session["accept_angle_deg"] = v
+	(session["tolerance_changes"] as Array).append({"t": study.session_clock, "tolerance": v})
+	_write_session()
 
 
 ## Creates the session folder and session.json. Returns the folder path.
@@ -50,8 +60,9 @@ func begin(participant: int, group: String, handedness: String) -> String:
 		"display_mode": display_mode,
 		"device": OS.get_model_name(),
 		"godot": Engine.get_version_info()["string"],
-		"accept_pos_mm": PPConfig.ACCEPT_POS_MM,
-		"accept_angle_deg": PPConfig.ACCEPT_ANGLE_DEG,
+		"accept_pos_mm": study.tolerance,
+		"accept_angle_deg": study.tolerance,
+		"tolerance_changes": [],
 		"proxy_scale": PPConfig.PROXY_SCALE,
 		"mode_changes": [],
 	}
@@ -114,7 +125,8 @@ func _on_step(r: Dictionary) -> void:
 		r["trial_id"], str(s["index"]), "1" if s["practice"] else "0", str(r["step"]), r["brick"], r["slot"],
 		"%.4f" % r["step_time"], "%.4f" % r["selection_time"], "%.4f" % r["manipulation_time"],
 		str(r["wrong_grabs"]), str(r["regrabs"]), str(r["proxies_created"]), str(r["proxies_standing"]),
-		"%.2f" % r["distance_mm"], "%.2f" % r["angle_deg"], input_mode, display_mode,
+		"%.2f" % r["distance_mm"], "%.2f" % r["angle_deg"], "%.2f" % r["angle_raw_deg"], "%d" % int(r["tolerance"]),
+		input_mode, display_mode,
 	])))
 
 

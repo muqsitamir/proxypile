@@ -310,6 +310,7 @@ func _run_more6() -> void:
 	main._on_menu("skip")
 	check(st.seg_index == idx + 1, "skip moves to the next segment")
 	print("  experimenter menu checked")
+	await _run_zone()
 
 
 ## Places the current target brick 3 mm / 4 deg off its slot via the proxies and releases it.
@@ -348,3 +349,52 @@ func _do_tutorial(w: Workshop, pm: ProxyManager, st: Study, lg: XRController3D, 
 	pm._on_grab_ended("left")
 	main._on_confirm()
 	await process_frame
+
+
+func _run_zone() -> void:
+	var w: Workshop = main.workshop
+	var st: Study = main.study
+	# Symmetric equivalents about the brick's own up axis read as 0 deg (raw keeps the turn).
+	for id in ["B04", "B03", "B05", "B06", "B01"]: # 1x2, 1x4, 2x2, 2x3, 2x4
+		var b: Brick = w.bricks_by_id[id]
+		for slot in w.house.slots:
+			var goal := w.house.slot_world(slot["id"])
+			var turns := [0.0, 90.0, 180.0, 270.0] if b.shape == "2x2" else [0.0, 180.0]
+			for deg in turns:
+				b.global_transform = goal * Transform3D(Basis(Vector3.UP, deg_to_rad(deg)), Vector3.ZERO)
+				var e := Study.pose_errors(b, goal)
+				check(e.y < 0.1 and e.x < 0.01, "%s %s turned %d: %.2f deg" % [id, slot["id"], deg, e.y])
+				check(absf(e.z - deg if deg <= 180.0 else e.z - (360.0 - deg)) < 0.1, "raw angle keeps the turn")
+		# A 90 deg turn is NOT equivalent for a 2x4.
+		if b.shape == "2x4":
+			var goal := w.house.slot_world("R03")
+			b.global_transform = goal * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
+			check(Study.pose_errors(b, goal).y > 89.0, "2x4 turned 90 deg is 90 deg off")
+		b.reset_home()
+	# Random small offsets (<= 15 mm, <= 15 deg about a random axis, plus symmetric turns) are in the zone.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	st.tolerance = 20.0
+	var misses := 0
+	for i in 200:
+		var b: Brick = w.bricks[rng.randi_range(0, w.bricks.size() - 1)]
+		var slot: Dictionary = w.house.slots[rng.randi_range(0, w.house.slots.size() - 1)]
+		var goal := w.house.slot_world(slot["id"])
+		var sym := b.yaw_symmetry()
+		var turn := Basis(Vector3.UP, TAU * rng.randi_range(0, sym - 1) / sym)
+		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+		var tilt := Basis(axis, deg_to_rad(rng.randf_range(0.0, 15.0)))
+		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+		var off := goal.basis * dir * rng.randf_range(0.0, 0.015)
+		b.global_transform = Transform3D(goal.basis * turn * tilt, goal.origin + off)
+		if not st.is_in_zone(Study.pose_errors(b, goal)):
+			misses += 1
+		b.reset_home()
+	check(misses == 0, "random offsets within 15 mm / 15 deg are all in the zone (%d misses)" % misses)
+	# Tolerance cycling.
+	var seen := []
+	for i in 3:
+		st.cycle_tolerance()
+		seen.append(st.tolerance)
+	check(seen == [30.0, 40.0, 20.0], "tolerance cycles 20 -> 30 -> 40 -> 20 (%s)" % [seen])
+	print("  acceptance zone checked")
