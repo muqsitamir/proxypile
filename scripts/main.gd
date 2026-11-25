@@ -11,6 +11,8 @@ var display: DisplayMode
 var left_input: HandInput
 var right_input: HandInput
 var proxies: ProxyManager
+var study: Study
+var ui: StudyUI
 
 @onready var origin: XROrigin3D = $XROrigin3D
 @onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
@@ -53,6 +55,19 @@ func _ready() -> void:
 	proxies.name = "ProxyManager"
 	add_child(proxies)
 	proxies.setup(workshop, left_input, right_input)
+
+	study = Study.new()
+	study.name = "Study"
+	add_child(study)
+	study.setup(workshop, proxies, left_input, right_input)
+	ui = StudyUI.new()
+	ui.name = "StudyUI"
+	add_child(ui)
+	ui.setup(study)
+	left_input.confirmed.connect(study.confirm)
+	right_input.confirmed.connect(study.confirm)
+	# Until the start screen exists (milestone 10): participant 1, right-handed.
+	study.start_session(1)
 
 
 var _menu_was_down := false
