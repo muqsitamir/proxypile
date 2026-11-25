@@ -281,3 +281,28 @@ func _run_more5() -> void:
 	print("  logging checked: " + d)
 	if has_method("_run_more6"):
 		await call("_run_more6")
+
+
+func _run_more6() -> void:
+	# Menu actions through main.
+	var st: Study = main.study
+	main.menu.is_open = true
+	main._update_proxy_activity()
+	check(not main.proxies.active, "menu open blocks grabbing")
+	main.menu.close()
+	main._on_menu("pause")
+	check(st.paused and not main.proxies.active, "pause stops the study")
+	var t0: float = st.trial_clock
+	await _wait(0.2)
+	check(st.trial_clock == t0, "trial clock stops while paused")
+	main._on_menu("pause")
+	check(not st.paused, "resume")
+	main._on_menu("input")
+	check(main.left_input.mode == HandInput.Mode.HANDS, "menu switches to hands")
+	main._on_menu("input")
+	main._on_menu("display")
+	check(not main.display.passthrough, "passthrough falls back to VR without XR")
+	var idx: int = st.seg_index
+	main._on_menu("skip")
+	check(st.seg_index == idx + 1, "skip moves to the next segment")
+	print("  experimenter menu checked")

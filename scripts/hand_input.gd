@@ -113,6 +113,12 @@ func _process(delta: float) -> void:
 		_update_hand(delta)
 	else:
 		_update_controller()
+	# Confirm = A button (right controller's "ax_button"; X on the left is ignored),
+	# in both modes so the experimenter can always use a controller.
+	var a := hand == "right" and grip_node.is_button_pressed("ax_button")
+	if a and not _confirm_down:
+		confirmed.emit()
+	_confirm_down = a
 
 
 func _update_hand(delta: float) -> void:
@@ -148,11 +154,6 @@ func _update_controller() -> void:
 	elif grab_pressed and g <= PPConfig.GRIP_RELEASE:
 		grab_pressed = false
 		grab_ended.emit()
-	# Confirm = A button (right controller's "ax_button"; X on the left is ignored).
-	var a := hand == "right" and grip_node.is_button_pressed("ax_button")
-	if a and not _confirm_down:
-		confirmed.emit()
-	_confirm_down = a
 
 
 # --- Experimenter inputs (controllers only) ---
