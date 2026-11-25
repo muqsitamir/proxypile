@@ -26,8 +26,8 @@ const TABLE_TOP := 0.75
 const TABLE_SIZE := Vector2(1.0, 0.7)
 const SHELF_DISTANCE := 4.0
 const SHELF_ANGLE_DEG := 35.0 # to the right of straight ahead
-const SHELF_LEVELS := [0.55, 0.95, 1.35] # top surface height of each board
-const SHELF_SIZE := Vector3(1.0, 1.5, 0.35)
+const SHELF_LEVELS := [0.45, 0.8, 1.15] # top surface height of each board
+const SHELF_SIZE := Vector3(1.0, 1.35, 0.35)
 const SHELF_SPACING := 0.22 # between brick centres on one board
 
 # --- Proxies ---
