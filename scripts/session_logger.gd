@@ -70,6 +70,17 @@ func begin(participant: int, group: String, handedness: String) -> String:
 	return dir
 
 
+## Checks at startup where session logs will go and prints it to the log.
+func probe() -> String:
+	var root := ""
+	if OS.get_name() == "Android":
+		root = _try_dir(ANDROID_ROOT.path_join("sessions"))
+	if root == "":
+		root = _try_dir(ProjectSettings.globalize_path("user://sessions"))
+	print("ProxyPile: session logs go to %s" % (root if root != "" else "NOWHERE (not writable)"))
+	return root
+
+
 func _try_dir(path: String) -> String:
 	if DirAccess.make_dir_recursive_absolute(path) != OK:
 		return ""

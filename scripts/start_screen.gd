@@ -17,7 +17,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.1, -1.5))
+	global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.4, -1.5))
 	_refresh()
 
 
