@@ -205,7 +205,7 @@ func _run_more4() -> void:
 	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
 	var rows: Array = []
 	st.step_finished.connect(func(r): rows.append(r))
-	st.start_session(1)
+	main.start_session(1, "right")
 	check(st.plan.group == "A", "P01 is group A")
 	check(st.state == Study.State.READY and st.seg["practice"], "session starts at a practice trial (no tutorial yet)")
 	check(st.seg["technique"] == "T" and pm.mode == "T", "group A starts with temporary proxies")
@@ -262,3 +262,22 @@ func _run_more4() -> void:
 	print("  step runner checked")
 	if has_method("_run_more5"):
 		await call("_run_more5")
+
+
+func _run_more5() -> void:
+	var lg: SessionLogger = main.logger
+	var d := lg.dir
+	check(d != "" and FileAccess.file_exists(d.path_join("session.json")), "session.json written")
+	var steps := FileAccess.get_file_as_string(d.path_join("steps.csv")).strip_edges().split("\n")
+	check(steps.size() == 7, "steps.csv has header + 6 rows (%d lines)" % steps.size())
+	var events := FileAccess.get_file_as_string(d.path_join("events.csv"))
+	for e in ["select", "create", "grab", "release", "destroy", "wrong_grab", "step_done", "hover"]:
+		check(events.contains("," + e + ","), "events.csv has %s" % e)
+	var poses := FileAccess.get_file_as_string(d.path_join("poses.csv")).strip_edges().split("\n")
+	check(poses.size() > 10, "poses.csv has rows (%d)" % poses.size())
+	check(poses[poses.size() - 1].contains("head") or poses[poses.size() - 1].contains("hand") or poses[poses.size() - 1].contains("proxy"), "pose rows name objects")
+	var js: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("session.json")))
+	check(js["participant"] == "P01" and js["group"] == "A" and js["handedness"] == "right", "session.json fields")
+	print("  logging checked: " + d)
+	if has_method("_run_more6"):
+		await call("_run_more6")
