@@ -1,0 +1,20 @@
+# Godot 4
+.godot/
+/android/
+/build/
+*.apk
+*.aab
+*.idsig
+export_credentials.cfg
+
+# .NET (Godot_mono)
+.mono/
+data_*/
+mono_crash.*.json
+*.csproj.user
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
