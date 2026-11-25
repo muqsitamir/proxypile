@@ -8,6 +8,8 @@ const BUILD_VERSION := "0.2.0"
 const ACCEPT_POS_MM := 20.0
 const ACCEPT_ANGLE_DEG := 20.0
 const NEXT_STEP_DELAY_S := 0.5
+## Tolerances (mm and deg) the experimenter menu cycles through for piloting.
+const TOLERANCE_STEPS := [20.0, 30.0, 40.0]
 
 # --- Scale: 3x toy scale, metres ---
 const STUD_PITCH := 0.024

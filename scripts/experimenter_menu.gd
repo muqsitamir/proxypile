@@ -5,7 +5,7 @@ extends Panel3D
 
 signal chosen(item: String)
 
-const ITEMS := ["pause", "restart", "skip", "display", "input", "close"]
+const ITEMS := ["pause", "restart", "skip", "display", "input", "tolerance", "close"]
 
 var is_open := false
 var index := 0
@@ -15,7 +15,7 @@ var _nav := StickNav.new()
 
 
 func _init() -> void:
-	super(Vector2(0.6, 0.5), 40)
+	super(Vector2(0.6, 0.56), 40)
 	visible = false
 
 

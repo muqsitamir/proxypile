@@ -67,11 +67,7 @@ func _process(delta: float) -> void:
 		return
 	var t := study.target
 	if t != null and workshop.ghost.visible:
-		study.last_errors = Study.pose_errors(t, workshop.house.slot_world(study.slot_id))
-		var z := study.last_errors.x < PPConfig.ACCEPT_POS_MM and study.last_errors.y < PPConfig.ACCEPT_ANGLE_DEG
-		if z != study.in_zone:
-			study.in_zone = z
-			t.set_task_halo(PPConfig.HALO_IN_ZONE if z else PPConfig.HALO_TARGET)
+		study.update_zone()
 	var name := stages[stage]
 	if name == "move" and study.in_zone:
 		_advance()
