@@ -41,6 +41,10 @@ signal tolerance_changed(value: float)
 var session_clock := 0.0
 var trial_clock := 0.0
 var _step: Dictionary = {}
+## 1 for the first run of the current trial, +1 for each restart (logged with every step).
+var attempt := 1
+## True while the head or either hand has no tracking (edges are logged as events).
+var _tracking_ok := true
 var _done_timer := 0.0
 ## Smallest distance / angle reached in the current step or tutorial round (diagnostics).
 var _closest := Vector2(INF, INF)
@@ -48,6 +52,7 @@ var _click: ClickSound
 var cue: GoalCue
 ## Set by Tutorial while it runs; Study then only routes events.
 var tutorial: Node = null
+var _restarting := false
 
 
 func setup(p_workshop: Workshop, p_proxies: ProxyManager, left: HandInput, right: HandInput) -> void:
@@ -103,6 +108,9 @@ func tutorial_done() -> void:
 
 
 func _prepare_trial() -> void:
+	if not _restarting:
+		attempt = 1
+	_restarting = false
 	step_index = -1
 	trial_clock = 0.0
 	_reset_scene()
@@ -160,10 +168,19 @@ func _begin_step(i: int) -> void:
 	workshop.ghost.show_at(target.shape, workshop.house.slot_by_id(slot_id)["xform"])
 	in_zone = false
 	_closest = Vector2(INF, INF)
+	var use := 1
+	for k in i:
+		if steps()[k]["brick"] == st["brick"]:
+			use += 1
 	_step = {
 		"start": trial_clock, "selection_time": -1.0, "wrong_grabs": 0, "regrabs": 0,
-		"created": 0, "grabs": {},
+		"created": 0, "grabs": {}, "use": use, "target_path": "",
+		"wrong_selections": 0, "nontarget_touches": 0, "outside_releases": 0,
+		"tracking_lost": 0.0, "frames": 0, "frame_time": 0.0, "max_delta": 0.0,
 	}
+	var already := proxies.held_proxy(proxies.preferred_hand)
+	if already != null and already.source == target:
+		_step["target_path"] = "held"
 	_set_state(State.STEP)
 
 
@@ -176,6 +193,7 @@ func _process(delta: float) -> void:
 	if state == State.STEP:
 		update_zone()
 		_check_selection_done()
+		_track_step_quality(delta)
 	elif state == State.STEP_DONE:
 		_done_timer -= delta
 		if _done_timer <= 0.0:
@@ -228,6 +246,28 @@ func update_zone() -> void:
 		in_zone, learning, workshop.house)
 
 
+## Per-step frame rate and tracking loss. Loss = the head or either hand has no pose.
+func _track_step_quality(delta: float) -> void:
+	_step["frames"] += 1
+	_step["frame_time"] += delta
+	_step["max_delta"] = maxf(_step["max_delta"], delta)
+	var ok := _head_tracked() and (hands["left"] as HandInput).is_tracking() \
+		and (hands["right"] as HandInput).is_tracking()
+	if not ok:
+		_step["tracking_lost"] += delta
+	if ok != _tracking_ok:
+		_tracking_ok = ok
+		_log("tracking_back" if ok else "tracking_lost", "", "", "")
+
+
+func _head_tracked() -> bool:
+	var t := XRServer.get_tracker(&"head") as XRPositionalTracker
+	if t == null:
+		return true # no XR (desktop runs, self-test)
+	var pose := t.get_pose(&"default")
+	return pose != null and pose.has_tracking_data
+
+
 ## Selection is done once the target's brick proxy is held and a baseplate proxy exists
 ## (held, or parked in permanent mode): from then on the brick is being placed.
 func _check_selection_done() -> void:
@@ -264,10 +304,25 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 	match event:
 		"create":
 			_step["created"] += 1
+			if object_id == target.object_id and _step["target_path"] == "":
+				_step["target_path"] = "create"
+		"fly_to_hand":
+			if object_id == target.object_id and _step["target_path"] == "":
+				_step["target_path"] = "fly_to_hand"
 		"grab":
+			if object_id == target.object_id and _step["target_path"] == "":
+				_step["target_path"] = path # "touch"; a ray grab follows create or fly_to_hand
 			if object_id != "baseplate" and object_id != target.object_id:
+				# wrong_grabs = wrong_selections + nontarget_touches. A touch grab of another
+				# parked proxy (P) may be a mistake or deliberate tidying; a ray pick of the
+				# wrong brick is a selection error.
 				_step["wrong_grabs"] += 1
-				_log("wrong_grab", object_id, hand, path)
+				if path == "touch":
+					_step["nontarget_touches"] += 1
+					_log("nontarget_touch", object_id, hand, path)
+				else:
+					_step["wrong_selections"] += 1
+					_log("wrong_grab", object_id, hand, path)
 			else:
 				var n: int = _step["grabs"].get(object_id, 0)
 				if n > 0:
@@ -278,6 +333,8 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 				update_zone()
 				if in_zone:
 					_finish_step()
+				else:
+					_step["outside_releases"] += 1
 
 
 func _finish_step() -> void:
@@ -293,6 +350,11 @@ func _finish_step() -> void:
 		"proxies_created": _step["created"], "proxies_standing": proxies.standing_count(),
 		"distance_mm": last_errors.x, "angle_deg": last_errors.y, "angle_raw_deg": last_errors.z,
 		"tolerance": tolerance,
+		"attempt": attempt, "use": _step["use"], "target_path": _step["target_path"],
+		"wrong_selections": _step["wrong_selections"], "nontarget_touches": _step["nontarget_touches"],
+		"outside_releases": _step["outside_releases"], "tracking_lost_s": _step["tracking_lost"],
+		"fps_mean": _step["frames"] / _step["frame_time"] if _step["frame_time"] > 0.0 else 0.0,
+		"fps_min": 1.0 / _step["max_delta"] if _step["max_delta"] > 0.0 else 0.0,
 	}
 	_click.play()
 	for h in hands:
@@ -327,6 +389,8 @@ func restart_trial() -> void:
 		return
 	_log("trial_restart", "", "", "")
 	trial_finished.emit(seg, false)
+	attempt += 1
+	_restarting = true
 	_prepare_trial()
 
 
@@ -350,4 +414,5 @@ func _log(event: String, object_id: String, hand: String, path: String) -> void:
 		"trial": seg.get("trial", {}).get("id", ""), "step": step_index + 1,
 		"practice": seg.get("practice", false),
 		"event": event, "object": object_id, "hand": hand, "path": path,
+		"attempt": attempt,
 	})

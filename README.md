@@ -71,8 +71,8 @@ Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed afte
 | File | Contents |
 | --- | --- |
 | `session.json` | participant, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
-| `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab, step_done`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
-| `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs, regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode |
+| `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path, attempt`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab` (ray pick of the wrong brick), `nontarget_touch` (touch grab of another parked proxy), `step_done`, `tracking_lost, tracking_back`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
+| `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs (= wrong selections + non-target touches), regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode, plus: `attempt` (1, +1 per restart), `use` (1 = first use of the brick in the trial, 2 = reselection), `target_path` (`create`, `fly_to_hand`, `touch` or `held`), `wrong_selections`, `nontarget_touches`, `outside_releases` (target released outside the zone), `tracking_lost_s` (head or either hand untracked), `fps_mean`, `fps_min`, and `trial_completed` (0 for steps of a restarted, skipped or cut-off trial: drop these in analysis) |
 | `tutorial.csv` | diagnostics only, not study data: about 2 rows per second during the tutorial (stage, which hand holds which proxy, live and closest distance/angle errors) plus every tutorial proxy event |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
 
