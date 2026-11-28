@@ -5,8 +5,8 @@ extends Node
 ## On the Quest user:// is the app's internal files folder. The Quest runs apps as Android
 ## user 10, whose external storage adb cannot read, so pull logs from a debug build with
 ## tools/pull_logs.sh (adb run-as). Buffers are flushed after every trial.
-const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path"
-const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,angle_raw_deg,tolerance_mm_deg,input_mode,display_mode"
+const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path,attempt"
+const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,angle_raw_deg,tolerance_mm_deg,input_mode,display_mode,attempt,use,target_path,wrong_selections,nontarget_touches,outside_releases,tracking_lost_s,fps_mean,fps_min,trial_completed"
 const POSES_HEADER := "t,trial,step,practice,object,px,py,pz,qx,qy,qz,qw"
 
 var dir := ""
@@ -21,6 +21,8 @@ var enabled := false
 
 var _events := PackedStringArray()
 var _steps := PackedStringArray()
+## Step rows of the running trial; trial_completed is added when the trial ends.
+var _pending_steps := PackedStringArray()
 var _poses := PackedStringArray()
 var _pose_timer := 0.0
 
@@ -32,7 +34,7 @@ func setup(p_study: Study, p_proxies: ProxyManager, p_camera: XRCamera3D, left: 
 	hands = {"left": left, "right": right}
 	study.logged_event.connect(_on_event)
 	study.step_finished.connect(_on_step)
-	study.trial_finished.connect(func(_seg, _done): flush())
+	study.trial_finished.connect(_on_trial_finished)
 	study.tolerance_changed.connect(_on_tolerance)
 
 
@@ -127,22 +129,37 @@ func _write_session() -> void:
 func _on_event(r: Dictionary) -> void:
 	if not enabled:
 		return
-	_events.append("%.4f,%.4f,%s,%d,%d,%s,%s,%s,%s" % [r["t"], r["trial_t"], r["trial"], r["step"],
-		1 if r["practice"] else 0, r["event"], r["object"], r["hand"], r["path"]])
+	_events.append("%.4f,%.4f,%s,%d,%d,%s,%s,%s,%s,%d" % [r["t"], r["trial_t"], r["trial"], r["step"],
+		1 if r["practice"] else 0, r["event"], r["object"], r["hand"], r["path"], r["attempt"]])
 
 
 func _on_step(r: Dictionary) -> void:
 	if not enabled:
 		return
 	var s := study.seg
-	_steps.append(",".join(PackedStringArray([
+	_pending_steps.append(",".join(PackedStringArray([
 		session["participant"], session["group"], s["technique"], s["clutter"], s["cell"],
 		r["trial_id"], str(s["index"]), "1" if s["practice"] else "0", str(r["step"]), r["brick"], r["slot"],
 		"%.4f" % r["step_time"], "%.4f" % r["selection_time"], "%.4f" % r["manipulation_time"],
 		str(r["wrong_grabs"]), str(r["regrabs"]), str(r["proxies_created"]), str(r["proxies_standing"]),
 		"%.2f" % r["distance_mm"], "%.2f" % r["angle_deg"], "%.2f" % r["angle_raw_deg"], "%d" % int(r["tolerance"]),
 		input_mode, display_mode,
+		str(r["attempt"]), str(r["use"]), r["target_path"],
+		str(r["wrong_selections"]), str(r["nontarget_touches"]), str(r["outside_releases"]),
+		"%.3f" % r["tracking_lost_s"], "%.1f" % r["fps_mean"], "%.1f" % r["fps_min"],
 	])))
+
+
+## Restarted, skipped and aborted trials keep their finished steps, marked trial_completed = 0.
+func _on_trial_finished(_seg: Dictionary, completed: bool) -> void:
+	_settle_pending(completed)
+	flush()
+
+
+func _settle_pending(completed: bool) -> void:
+	for row in _pending_steps:
+		_steps.append(row + ("," + ("1" if completed else "0")))
+	_pending_steps.clear()
 
 
 func _process(delta: float) -> void:
@@ -205,6 +222,11 @@ func _write(path: String, text: String, append: bool) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED \
-			or what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		# Headset taken off: the trial may go on after resume, so its step rows stay pending.
+		flush()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		# A trial cut off by closing the app never completed.
+		if enabled:
+			_settle_pending(false)
 		flush()

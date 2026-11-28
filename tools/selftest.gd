@@ -262,6 +262,20 @@ func _run_more4() -> void:
 	if rows.size() == n:
 		check(rows[0]["wrong_grabs"] == 1, "wrong grab counted in step 1")
 		check(rows[1]["regrabs"] == 1, "regrab counted in step 2")
+		check(rows[0]["wrong_selections"] == 1 and rows[0]["nontarget_touches"] == 0,
+			"step 1 wrong grab is a wrong selection, not a touch")
+		check(rows[1]["outside_releases"] == 1, "release outside the zone counted in step 2")
+		check(rows[0]["outside_releases"] == 0, "no outside release in step 1")
+		var seen := {}
+		for k in n:
+			var r: Dictionary = rows[k]
+			seen[r["brick"]] = seen.get(r["brick"], 0) + 1
+			check(r["use"] == seen[r["brick"]], "step %d use = %d (got %d)" % [k + 1, seen[r["brick"]], r["use"]])
+			check(r["attempt"] == 1, "step %d attempt 1" % (k + 1))
+			check(r["target_path"] == "create", "T mode target path is create (step %d: %s)" % [k + 1, r["target_path"]])
+			check(r["fps_mean"] > 0.0 and r["fps_min"] > 0.0 and r["fps_min"] <= r["fps_mean"] + 0.01,
+				"step %d frame rate %.1f / %.1f" % [k + 1, r["fps_mean"], r["fps_min"]])
+			check(r["tracking_lost_s"] >= 0.0, "tracking loss logged")
 		for r in rows:
 			check(absf(r["distance_mm"] - 3.0) < 0.2 and absf(r["angle_deg"] - 4.0) < 0.2,
 				"errors %.2f mm %.2f deg" % [r["distance_mm"], r["angle_deg"]])
@@ -284,6 +298,14 @@ func _run_more5() -> void:
 	check(d != "" and FileAccess.file_exists(d.path_join("session.json")), "session.json written")
 	var steps := FileAccess.get_file_as_string(d.path_join("steps.csv")).strip_edges().split("\n")
 	check(steps.size() == 7, "steps.csv has header + 6 rows (%d lines)" % steps.size())
+	var head := steps[0].split(",")
+	for col in ["attempt", "use", "target_path", "wrong_selections", "nontarget_touches",
+			"outside_releases", "tracking_lost_s", "fps_mean", "fps_min", "trial_completed"]:
+		check(head.has(col), "steps.csv has column %s" % col)
+	for k in range(1, steps.size()):
+		var cells := steps[k].split(",")
+		check(cells.size() == head.size(), "steps.csv row %d has %d cells" % [k, cells.size()])
+		check(cells[cells.size() - 1] == "1", "completed trial rows marked trial_completed = 1")
 	var events := FileAccess.get_file_as_string(d.path_join("events.csv"))
 	for e in ["select", "create", "grab", "release", "destroy", "wrong_grab", "step_done", "hover"]:
 		check(events.contains("," + e + ","), "events.csv has %s" % e)
@@ -317,6 +339,24 @@ func _run_more6() -> void:
 	main._on_menu("input")
 	main._on_menu("display")
 	check(not main.display.passthrough, "passthrough falls back to VR without XR")
+	# Restart: finished steps of the abandoned attempt are kept, marked trial_completed = 0,
+	# and the new attempt is numbered 2.
+	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	var lgc: XRController3D = main.get_node("XROrigin3D/LeftGrip")
+	lgc.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	if st.state == Study.State.READY:
+		st.confirm()
+	check(st.state == Study.State.STEP and st.attempt == 1, "practice trial 2 runs as attempt 1")
+	await _place_current(main.workshop, main.proxies, st, rg)
+	await _wait(0.65)
+	check(st.step_index == 1, "one step done before the restart")
+	var seg_before: int = st.seg_index
+	main._on_menu("restart")
+	check(st.attempt == 2 and st.seg_index == seg_before, "restart keeps the trial and counts attempt 2")
+	var lines := FileAccess.get_file_as_string(main.logger.dir.path_join("steps.csv")).strip_edges().split("\n")
+	var last := lines[lines.size() - 1].split(",")
+	check(last[last.size() - 1] == "0" and last[24] == "1", "abandoned attempt row: attempt 1, trial_completed 0")
+	main.proxies._on_grab_ended("left")
 	var idx: int = st.seg_index
 	main._on_menu("skip")
 	check(st.seg_index == idx + 1, "skip moves to the next segment")
