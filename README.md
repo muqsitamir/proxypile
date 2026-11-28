@@ -129,6 +129,26 @@ Definitions:
 
 `Godot` above is `~/Godot/Godot_mono.app/Contents/MacOS/Godot`.
 
+### Keeping the headset awake during development
+
+The Quest sleeps as soon as it is taken off, which cancels launches from the editor or `tools/deploy.sh` ("Timeout while requesting window placement"). Override the proximity sensor until the next reboot:
+
+```bash
+adb shell input keyevent KEYCODE_WAKEUP
+```
+
+```bash
+adb shell am broadcast -a com.oculus.vrpowermanager.prox_close
+```
+
+Undo it (do this before running participants, so the headset behaves normally):
+
+```bash
+adb shell am broadcast -a com.oculus.vrpowermanager.automation_disable
+```
+
+Check with `adb shell dumpsys power | grep -i wakefulness` (expect `Awake`).
+
 ## First-time setup on a new machine
 
 1. Godot 4.7.x with export templates installed (Editor → Manage Export Templates).
