@@ -152,12 +152,14 @@ func _update_hand(delta: float) -> void:
 			confirmed.emit()
 
 
+## Controller mode: select, grab and touch regrab use the index-finger trigger; letting go
+## releases. The side grip button is not used.
 func _update_controller() -> void:
-	var g := grip_node.get_float("grip")
-	if not grab_pressed and g >= PPConfig.GRIP_PRESS:
+	var t := grip_node.get_float("trigger")
+	if not grab_pressed and t >= PPConfig.TRIGGER_PRESS:
 		grab_pressed = true
 		grab_started.emit()
-	elif grab_pressed and g <= PPConfig.GRIP_RELEASE:
+	elif grab_pressed and t <= PPConfig.TRIGGER_RELEASE:
 		grab_pressed = false
 		grab_ended.emit()
 

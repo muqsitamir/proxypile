@@ -139,7 +139,7 @@ func _run_more2() -> void:
 	check(p.state == Proxy.State.HELD, "proxy arrived in hand after 0.2 s")
 	check(p.world_bounds_center().distance_to(pm._hold_point(pm.hands["right"], brick)) < 0.005, "proxy arrives at the hold point")
 	pm._on_grab_ended("right")
-	# Touch regrab: grip within 6 cm of the parked proxy.
+	# Touch regrab: trigger within 6 cm of the parked proxy.
 	rg.global_transform = Transform3D(Basis.IDENTITY, p.world_bounds_center() + Vector3(0.04, 0, 0))
 	(pm.rays["right"] as RayPointer)._set_hover(null)
 	pm._on_grab_started("right")
@@ -411,7 +411,7 @@ func _run_zone() -> void:
 		seen.append(st.tolerance)
 	check(seen == [30.0, 40.0, 20.0], "tolerance cycles 20 -> 30 -> 40 -> 20 (%s)" % [seen])
 	print("  acceptance zone checked")
-	# Wrong hand: right hand points at the baseplate and grips -> hint, no proxy.
+	# Wrong hand: right hand points at the baseplate and pulls the trigger -> hint, no proxy.
 	var pm: ProxyManager = main.proxies
 	var ri: HandInput = main.right_input
 	var ra: XRController3D = main.get_node("XROrigin3D/RightAim")
@@ -468,3 +468,30 @@ func _run_tutorial_p() -> void:
 	await _wait(0.3)
 	check(tut.stages[tut.stage] == "done", "P tutorial: all 4 placements done (%s)" % tut.stages[tut.stage])
 	print("  permanent-mode tutorial checked")
+	await _run_trigger()
+
+
+## Controller mode: the index-finger trigger selects/grabs (press > 0.6, release < 0.4); grip does nothing.
+func _run_trigger() -> void:
+	var li: HandInput = main.left_input
+	main.set_input_mode(HandInput.Mode.CONTROLLERS)
+	var t := XRControllerTracker.new()
+	t.name = &"left_hand"
+	t.hand = XRPositionalTracker.TRACKER_HAND_LEFT
+	XRServer.add_tracker(t)
+	var starts := [0]
+	var ends := [0]
+	li.grab_started.connect(func(): starts[0] += 1)
+	li.grab_ended.connect(func(): ends[0] += 1)
+	var steps := [["grip", 1.0, 0, 0, "full grip squeeze does not grab"],
+		["grip", 0.0, 0, 0, "grip released"],
+		["trigger", 0.65, 1, 0, "trigger > 0.6 grabs"],
+		["trigger", 0.5, 1, 0, "trigger at 0.5 keeps holding"],
+		["trigger", 0.3, 1, 1, "trigger < 0.4 releases"]]
+	for st in steps:
+		t.set_input(st[0], st[1])
+		await process_frame
+		await process_frame
+		check(starts[0] == st[2] and ends[0] == st[3], "%s (starts %d, ends %d)" % [st[4], starts[0], ends[0]])
+	XRServer.remove_tracker(t)
+	print("  trigger input checked")

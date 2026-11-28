@@ -52,8 +52,9 @@ const RAY_LENGTH := 6.0
 const PINCH_PRESS := 0.02
 const PINCH_RELEASE := 0.03
 const PINCH_CONFIRM_S := 1.0
-const GRIP_PRESS := 0.7
-const GRIP_RELEASE := 0.5
+## Controller select/grab button: the index-finger trigger (analog, with hysteresis).
+const TRIGGER_PRESS := 0.6
+const TRIGGER_RELEASE := 0.4
 const MENU_HOLD_S := 2.0
 
 # --- Logging ---

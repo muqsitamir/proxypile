@@ -2,7 +2,7 @@
 
 AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds a 16 × 16 stud baseplate with a half-built house. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and press grip, and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds a 16 × 16 stud baseplate with a half-built house. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
 
 ```
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
@@ -59,7 +59,7 @@ The menu always reads the controllers, so in hand-tracking mode the experimenter
 | | Controllers | Hands |
 | --- | --- | --- |
 | Ray | controller aim pose | from the palm toward the index finger's proximal joint |
-| Grab | grip (press 0.7 / release 0.5) | thumb tip to index tip < 2 cm (release > 3 cm) |
+| Select / grab | trigger, the index-finger button (press 0.6 / release 0.4); the side grip button is unused | thumb tip to index tip < 2 cm (release > 3 cm) |
 | Confirm | A | A, or a left-hand pinch held 1 s |
 
 The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. The ray snaps to the nearest selectable within 3°.
@@ -94,7 +94,7 @@ Definitions:
 - **wrong grab**: grabbing a proxy of a non-target brick.
 - **regrab**: grabbing the target or baseplate proxy again within the same step.
 - **angular error**: the smallest error over the brick's symmetric turns about its own up axis (1×2, 1×4, 2×3, 2×4: 0/180°; 2×2: 0/90/180/270°). `angle_raw_deg` holds the unsymmetrised error.
-- **wrong_hand** event: grip pressed while pointing at an object that belongs to the other hand. The participant sees a 3 s hint.
+- **wrong_hand** event: trigger pressed while pointing at an object that belongs to the other hand. The participant sees a 3 s hint.
 
 ## Code map
 
