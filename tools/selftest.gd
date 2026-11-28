@@ -74,10 +74,20 @@ func _run_more() -> void:
 	var hp := pm.house_proxy()
 	check(hp != null and pm.held["left"] == hp, "baseplate proxy created in left hand")
 	check(is_equal_approx(hp.global_transform.basis.get_scale().x, PPConfig.PROXY_SCALE), "proxy at 0.6 scale")
+	# Baseplate held like a tray: centre forward and toward the right hand, near edge ~4 cm ahead, level.
+	var grip := lg.global_transform.origin
+	var plate_c := hp.global_transform * hp.hold_anchor()
+	var o: Vector3 = PPConfig.BASEPLATE_HOLD_OFFSET
+	check(plate_c.distance_to(grip + Vector3(o.x, o.y, -o.z)) < 0.002, "baseplate proxy centre at the hold offset (%s)" % (plate_c - grip))
+	var half_depth: float = 0.384 * PPConfig.PROXY_SCALE / 2.0
+	check(absf((o.z - half_depth) - 0.04) < 0.005, "near edge about 4 cm beyond the grip (%.3f)" % (o.z - half_depth))
+	check(hp.global_transform.basis.y.normalized().dot(Vector3.UP) > 0.999, "baseplate proxy is level")
 	var brick: Brick = w.bricks_by_id["B05"]
 	_hover_and_grab(pm, "right", brick)
 	var bp := pm.proxy_for(brick)
 	check(bp != null and pm.held["right"] == bp, "brick proxy created in right hand")
+	var ahead := bp.world_bounds_center() - rg.global_transform.origin
+	check(absf(ahead.length() - PPConfig.BRICK_HOLD_OFFSET) < 0.002 and ahead.z < 0.0, "brick proxy 6 cm ahead of the grip")
 	# Move the right hand so the brick proxy sits at slot W02 relative to the baseplate proxy.
 	var slot: Transform3D = w.house.slot_by_id("W02")["xform"]
 	var want_proxy := hp.global_transform * slot
@@ -127,7 +137,7 @@ func _run_more2() -> void:
 	check(p.state == Proxy.State.FLYING, "proxy is flying")
 	await _wait(0.3)
 	check(p.state == Proxy.State.HELD, "proxy arrived in hand after 0.2 s")
-	check(p.world_bounds_center().distance_to(pm._hold_point(pm.hands["right"])) < 0.005, "proxy centred at the hand")
+	check(p.world_bounds_center().distance_to(pm._hold_point(pm.hands["right"], brick)) < 0.005, "proxy arrives at the hold point")
 	pm._on_grab_ended("right")
 	# Touch regrab: grip within 6 cm of the parked proxy.
 	rg.global_transform = Transform3D(Basis.IDENTITY, p.world_bounds_center() + Vector3(0.04, 0, 0))
@@ -323,6 +333,8 @@ func _place_current(w: Workshop, pm: ProxyManager, st: Study, rg: XRController3D
 		_hover_and_grab(pm, "right", st.target)
 	var hp := pm.house_proxy()
 	var bp := pm.held_proxy("right")
+	if bp.state == Proxy.State.FLYING:
+		await _wait(0.3) # a parked copy flying back to the hand
 	var slot: Transform3D = w.house.slot_by_id(st.slot_id)["xform"]
 	var off := Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), Vector3(0.003, 0, 0))
 	rg.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
@@ -342,11 +354,11 @@ func _do_tutorial(w: Workshop, pm: ProxyManager, st: Study, lg: XRController3D, 
 	check(tut.stages[tut.stage] == "brick", "tutorial: after baseplate comes brick")
 	_hover_and_grab(pm, "right", st.target)
 	check(tut.stages[tut.stage] == "move", "tutorial: then move")
-	await _place_current(w, pm, st, rg)
-	check(tut.stages[tut.stage] == "second", "tutorial: placed first brick (%s)" % tut.stages[tut.stage])
-	await _wait(0.3)
-	await _place_current(w, pm, st, rg)
-	check(tut.stages[tut.stage] == "done", "tutorial: placed second brick (%s)" % tut.stages[tut.stage])
+	for k in 4:
+		check(tut.round == k, "tutorial placement %d of 4 (round %d)" % [k + 1, tut.round])
+		await _place_current(w, pm, st, rg)
+		await _wait(0.3)
+	check(tut.stages[tut.stage] == "done", "tutorial: all 4 placements done (%s)" % tut.stages[tut.stage])
 	pm._on_grab_ended("left")
 	main._on_confirm()
 	await process_frame
@@ -416,3 +428,43 @@ func _run_zone() -> void:
 	check(hints.size() == 1 and hints[0].contains("LEFT hand for the baseplate"), "wrong-hand hint shown (%s)" % [hints])
 	check(pm.proxies.is_empty(), "no proxy from the wrong hand")
 	print("  wrong-hand hint checked")
+	await _run_tutorial_p()
+
+
+func _run_tutorial_p() -> void:
+	var w: Workshop = main.workshop
+	var pm: ProxyManager = main.proxies
+	var st: Study = main.study
+	var tut: Tutorial = st.tutorial
+	var lg: XRController3D = main.get_node("XROrigin3D/LeftGrip")
+	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	st._set_state(Study.State.TUTORIAL)
+	pm.set_mode("P")
+	tut.begin("P")
+	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	_hover_and_grab(pm, "left", w.house)
+	pm._on_grab_ended("left")
+	check(tut.stages[tut.stage] == "touch_anchor", "P tutorial: parked baseplate (%s)" % tut.stages[tut.stage])
+	var hp := pm.house_proxy()
+	lg.global_transform = Transform3D(Basis.IDENTITY, hp.global_transform * hp.hold_anchor() + Vector3(0, 0.02, 0))
+	(pm.rays["left"] as RayPointer)._set_hover(null)
+	pm._on_grab_started("left")
+	check(tut.stages[tut.stage] == "brick", "P tutorial: touch regrab (%s)" % tut.stages[tut.stage])
+	check(hp.global_transform.basis.y.normalized().dot(Vector3.UP) > 0.999, "regrabbed baseplate is level")
+	_hover_and_grab(pm, "right", st.target)
+	await _place_current(w, pm, st, rg)
+	await _wait(3.3) # park note
+	check(tut.stages[tut.stage] == "place" and tut.round == 1, "P tutorial: placement 2 (%s, %d)" % [tut.stages[tut.stage], tut.round])
+	await _place_current(w, pm, st, rg)
+	await _wait(0.3)
+	check(tut.stages[tut.stage] == "fly" and tut.round == 2, "P tutorial: fly stage for placement 3 (%s, %d)" % [tut.stages[tut.stage], tut.round])
+	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+	_hover_and_grab(pm, "right", st.target)
+	check(tut.stages[tut.stage] == "place" and tut.round == 2, "P tutorial: parked brick flew back (%s)" % tut.stages[tut.stage])
+	await _wait(0.3)
+	await _place_current(w, pm, st, rg)
+	await _wait(0.3)
+	await _place_current(w, pm, st, rg)
+	await _wait(0.3)
+	check(tut.stages[tut.stage] == "done", "P tutorial: all 4 placements done (%s)" % tut.stages[tut.stage])
+	print("  permanent-mode tutorial checked")
