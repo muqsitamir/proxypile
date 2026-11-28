@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 
 
 func _grab_verb() -> String:
-	return "pinch and hold" if (study.hands["left"] as HandInput).mode == HandInput.Mode.HANDS else "hold grip"
+	return "pinch and hold" if (study.hands["left"] as HandInput).mode == HandInput.Mode.HANDS else "hold the trigger"
 
 
 func _prompt(name: String) -> String:

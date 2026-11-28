@@ -2,13 +2,13 @@ class_name ProxyManager
 extends Node3D
 ## Far selection and proxy manipulation.
 ## The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks.
-## Pressing grip on a hovered far object creates its proxy in that hand.
+## Pressing the trigger (or pinching) on a hovered far object creates its proxy in that hand.
 ## While a brick proxy is held and a baseplate proxy exists, the real brick follows:
 ##   brick = baseplate * (baseplate_proxy^-1 * brick_proxy)
 
 ## event in {hover, select, create, grab, release, destroy, fly_to_hand, wrong_hand}; path in {ray, touch, ""}.
 signal proxy_event(event: String, object_id: String, hand: String, path: String)
-## Grip pressed while pointing at an object that belongs to the other hand.
+## Trigger pressed while pointing at an object that belongs to the other hand.
 signal wrong_hand(hand: String, object_id: String)
 
 var workshop: Workshop
