@@ -144,7 +144,7 @@ func _on_grab_started(hand: String) -> void:
 	var p := Proxy.new()
 	add_child(p)
 	p.build(obj)
-	p.place_at(_hold_point(input))
+	p.place_at(_hold_point(input, obj))
 	proxies.append(p)
 	_attach(p, hand)
 	proxy_event.emit("create", obj.object_id, hand, "ray")
@@ -167,6 +167,9 @@ func _check_wrong_hand(hand: String, input: HandInput) -> void:
 
 
 func _grab(p: Proxy, hand: String, path: String) -> void:
+	if p.source is House:
+		# Regrabbed baseplate comes back level, turning about its own centre.
+		p.place_at(p.global_transform * p.hold_anchor())
 	p.state = Proxy.State.HELD
 	_attach(p, hand)
 	proxy_event.emit("grab", p.source.object_id, hand, path)
@@ -179,8 +182,11 @@ func _attach(p: Proxy, hand: String) -> void:
 		p.grab_offset = input.grab_transform().affine_inverse() * p.global_transform
 	else:
 		# Arrives centred in the hand, keeping the object's world orientation.
-		var tmp := Transform3D(p.global_transform.basis, _hold_point(input) - p.global_transform.basis * p.source.bounds_center)
-		p.grab_offset = input.grab_transform().affine_inverse() * tmp
+		# Arrives where a new proxy would appear: level, at the hold position.
+		var saved := p.global_transform
+		p.place_at(_hold_point(input, p.source))
+		p.grab_offset = input.grab_transform().affine_inverse() * p.global_transform
+		p.global_transform = saved
 	p.hand = hand
 	held[hand] = p
 	(rays[hand] as RayPointer).enabled = false
@@ -228,10 +234,24 @@ func clear_all() -> void:
 		_destroy(p)
 
 
-## A point a little in front of the grip, where a new proxy appears.
-func _hold_point(input: HandInput) -> Vector3:
+## Where a proxy of `obj` is held relative to the grip (see PPConfig.*_HOLD_OFFSET).
+## Brick: just ahead of the grip. Baseplate: like a tray, forward and toward the other hand,
+## so the brick hand can work above it without the hands colliding.
+func _hold_point(input: HandInput, obj: Selectable) -> Vector3:
 	var g := input.grab_transform()
-	return g.origin - g.basis.z.normalized() * 0.06
+	var fwd := -g.basis.z.normalized()
+	if not (obj is House):
+		return g.origin + fwd * PPConfig.BRICK_HOLD_OFFSET
+	var o: Vector3 = PPConfig.BASEPLATE_HOLD_OFFSET
+	var flat := Vector3(fwd.x, 0.0, fwd.z)
+	if flat.length() < 0.1:
+		flat = Vector3(-g.basis.y.x, 0.0, -g.basis.y.z) # controller pointing straight up/down
+	flat = flat.normalized()
+	# Toward the other hand: the left hand's other hand is on its right, and vice versa.
+	var side := flat.cross(Vector3.UP).normalized() # right of forward
+	if input.hand == "right":
+		side = -side
+	return g.origin + flat * o.z + side * o.x + Vector3.UP * o.y
 
 
 func _parked_near(hand: String, point: Vector3) -> Proxy:

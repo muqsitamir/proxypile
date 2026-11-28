@@ -34,6 +34,13 @@ const SHELF_SPACING := 0.22 # between brick centres on one board
 
 # --- Proxies ---
 const PROXY_SCALE := 0.6
+## Where the baseplate proxy sits relative to the grip that holds it, like a tray held by its
+## near edge: x = toward the other hand, y = up, z = forward (horizontal, along the controller),
+## all in metres, measured to the centre of the baseplate. The proxy is 0.6 x 0.384 = 0.23 m
+## deep, so z = 0.155 puts its near edge about 4 cm beyond the grip.
+const BASEPLATE_HOLD_OFFSET := Vector3(0.08, 0.0, 0.155)
+## Brick proxies appear this far ahead of the grip (to the brick's centre), not inside the controller.
+const BRICK_HOLD_OFFSET := 0.06
 const PROXY_ALPHA := 0.7
 const PROXY_FADE_S := 0.15
 const PROXY_FLY_S := 0.2

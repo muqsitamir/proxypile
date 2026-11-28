@@ -50,10 +50,16 @@ func build(p_source: Selectable) -> void:
 	set_opacity(1.0)
 
 
-## Scaled copy of the source's orientation, with the object's bounds centre at `point`.
+## Local point that is placed at the hold position: the baseplate's centre for the house
+## (so it is held like a tray), the bounds centre for a brick.
+func hold_anchor() -> Vector3:
+	return source.halo_bounds().get_center() if source is House else source.bounds_center
+
+
+## Scaled copy of the source's world orientation (the house is level), with hold_anchor() at `point`.
 func place_at(point: Vector3) -> void:
 	var b := source.global_transform.basis.orthonormalized().scaled_local(Vector3.ONE * PPConfig.PROXY_SCALE)
-	global_transform = Transform3D(b, point - b * source.bounds_center)
+	global_transform = Transform3D(b, point - b * hold_anchor())
 
 
 func world_bounds_center() -> Vector3:
