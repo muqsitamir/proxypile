@@ -63,6 +63,22 @@ func _process(delta: float) -> void:
 			prompt.set_text(_prompt_text)
 
 
+## "Press A when ready", with a line saying what part of the session is starting.
+func _ready_text() -> String:
+	var s := study.seg
+	var steps: int = s["trial"]["steps"].size()
+	var prev: Dictionary = study.plan.segments[study.seg_index - 1] if study.seg_index > 0 else {}
+	var head := ""
+	if s["practice"] and s["index"] == 1:
+		head = "Practice starts: %d practice trials.\n" % s["count"]
+	elif not s["practice"] and prev.get("practice", false):
+		head = "Practice done. Timed trials start now.\n"
+	elif not s["practice"] and s["index"] == 1:
+		head = "Next part: %d timed trials.\n" % s["count"]
+	var kind := "Practice trial" if s["practice"] else "Trial"
+	return "%s%s %d of %d: %d bricks to place.\nPress A when ready" % [head, kind, s["index"], s["count"], steps]
+
+
 ## A short hint that temporarily replaces the prompt (e.g. wrong hand).
 func show_hint(t: String, seconds := 3.0) -> void:
 	_hint = t
@@ -90,7 +106,7 @@ func refresh() -> void:
 				lines.append("Step %d of %d" % [study.step_index + 1, study.steps().size()])
 			st = "\n".join(lines)
 			if study.state == Study.State.READY:
-				pr = "Press A when ready"
+				pr = _ready_text()
 		Study.State.BREAK:
 			pr = "Take off the headset for a short questionnaire."
 		Study.State.END:

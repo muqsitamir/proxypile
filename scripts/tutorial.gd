@@ -5,7 +5,9 @@ extends Node
 ## Permanent mode adds parking, touch regrab and fly-to-hand.
 
 const BRICKS := ["B03", "B05"] # orange 1x4, purple 2x2: easy to tell apart
-const SLOTS := ["T09", "W02"]
+## 2 bricks x 2 placements: the first is fully guided, the rest are on the participant's own.
+const PLACEMENTS := [["B03", "T09"], ["B05", "W02"], ["B03", "R05"], ["B05", "T04"]]
+const BRICK_NAMES := {"B03": "orange", "B05": "purple"}
 
 var study: Study
 var workshop: Workshop
@@ -14,7 +16,7 @@ var ui: StudyUI
 var technique := "T"
 var stages: Array[String] = []
 var stage := 0
-var round := 0 # which of the 2 bricks
+var round := 0 # which placement (index into PLACEMENTS)
 var _wait_t := 0.0
 var _diag_t := 0.0
 signal diag(row: Dictionary)
@@ -35,10 +37,10 @@ func begin(tech: String) -> void:
 		stages.append_array(["park_anchor", "touch_anchor"])
 	stages.append_array(["brick", "move", "release"])
 	if tech == "P":
-		stages.append_array(["park_note"])
-	stages.append_array(["second"])
-	if tech == "P":
-		stages.append_array(["fly"])
+		# Placement 3 re-uses the orange brick: its parked copy flies back when selected.
+		stages.append_array(["park_note", "place", "fly", "place", "place"])
+	else:
+		stages.append_array(["place", "place", "place"])
 	stages.append("done")
 	stage = 0
 	round = 0
@@ -53,11 +55,10 @@ func begin(tech: String) -> void:
 func _setup_round() -> void:
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
-	var brick: Brick = workshop.bricks_by_id[BRICKS[round]]
-	if round == 0 or study.target != brick:
-		brick.reset_home()
+	var brick: Brick = workshop.bricks_by_id[PLACEMENTS[round][0]]
+	brick.reset_home()
 	study.target = brick
-	study.slot_id = SLOTS[round]
+	study.slot_id = PLACEMENTS[round][1]
 	study.in_zone = false
 	study._closest = Vector2(INF, INF)
 	workshop.house.set_task_halo(PPConfig.HALO_ANCHOR)
@@ -79,10 +80,13 @@ func _process(delta: float) -> void:
 		if _wait_t <= 0.0:
 			_advance()
 	var text := _prompt(name)
-	if ["brick", "move", "release", "second"].has(name) and proxies.house_proxy() == null:
+	if ["brick", "move", "release", "place"].has(name) and proxies.house_proxy() == null:
 		text = "%s hand: point at the yellow baseplate and %s again.\nKeep the baseplate copy in your %s hand while you place the brick." % [
 			proxies.other_hand().to_upper(), _grab_verb(), proxies.other_hand().to_upper()]
 	ui.set_prompt(text)
+	var done := name == "done"
+	ui.status.set_text("%s\nTutorial\n%s" % [PPConfig.TECHNIQUE_NAMES[technique],
+		"Done" if done else "Step %d of %d" % [round + 1, PLACEMENTS.size()]])
 	_diag_t -= delta
 	if _diag_t <= 0.0:
 		_diag_t = 0.5
@@ -113,15 +117,16 @@ func _prompt(name: String) -> String:
 			return "Blue: release the brick in your %s hand now." % pr if study.in_zone else "Not blue yet: move the brick back onto the white ghost."
 		"park_note":
 			return "Placed! The brick copy also stays in the air.\nAll copies are cleared at the end of each trial."
-		"second":
-			var t := "Now the purple brick, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [np, pr]
-			if technique == "T":
+		"place":
+			var t := "Now the %s brick to its new white ghost, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [
+				BRICK_NAMES[study.target.object_id], np, pr]
+			if technique == "T" and round == 1:
 				t += "\nCopies disappear when you let go: grab again as often as you like."
 			return t
 		"fly":
 			return "%s hand: point at the orange brick again and %s:\nits floating copy flies back to your hand." % [pr, grab]
 		"done":
-			return "Tutorial done.\nPress A to start the practice trials."
+			return "Tutorial done: 4 of 4 bricks placed.\nPractice starts next: 3 practice trials (6, 6 and 18 steps).\nPress A to start."
 	return ""
 
 
@@ -141,12 +146,14 @@ func _diagnose(name: String) -> void:
 
 
 func _advance() -> void:
+	var prev := stages[stage]
 	stage = mini(stage + 1, stages.size() - 1)
 	_wait_t = 0.0
 	if stages[stage] == "park_note":
 		_wait_t = 3.0
-	if stages[stage] == "second":
-		round = 1
+	# A new placement starts with "place", or with "fly" (whose "place" continues the same placement).
+	if stages[stage] == "fly" or (stages[stage] == "place" and prev != "fly"):
+		round += 1
 		_setup_round()
 	if stages[stage] == "done":
 		workshop.ghost.hide_ghost()
@@ -188,12 +195,12 @@ func on_proxy_event(event: String, object_id: String, hand: String, path: String
 					_advance()
 				elif name == "release":
 					stage = stages.find("move")
-		"second":
+		"place":
 			if event == "release" and object_id == study.target.object_id and study.in_zone:
 				_placed()
 				_advance()
 		"fly":
-			if event == "fly_to_hand" and object_id == BRICKS[0]:
+			if event == "fly_to_hand" and object_id == study.target.object_id:
 				_advance()
 
 
