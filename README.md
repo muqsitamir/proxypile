@@ -76,13 +76,13 @@ Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed afte
 | `tutorial.csv` | diagnostics only, not study data: about 2 rows per second during the tutorial (stage, which hand holds which proxy, live and closest distance/angle errors) plus every tutorial proxy event |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
 
-On the Quest the folder is `user://sessions`, which is the app's internal storage (`/data/user/10/org.proxypile.app/files/sessions`). The Quest runs apps as Android user 10, and adb cannot read that user's `/sdcard/Android/data`, so pull the logs from the debug build with:
+On the Quest the folder is `user://sessions`, which is the app's internal storage (`/data/user/<id>/org.proxypile.app/files/sessions`). Each headset profile is a separate Android user with its own copy of the app and its own logs: the owner profile is user 0, a second profile is e.g. user 10 (`adb shell pm list users`). adb cannot read app folders on `/sdcard` for secondary users, so pull the logs from the debug build with:
 
 ```bash
 tools/pull_logs.sh
 ```
 
-This copies everything into `sessions_from_quest/sessions/` (git-ignored). It uses `adb exec-out run-as org.proxypile.app --user 10 tar c -C files sessions`, so it needs a **debug** build, which is what `tools/deploy.sh` installs. At startup the app prints where logs will go:
+This copies everything into `sessions_from_quest/sessions/` (git-ignored). It pulls from the profile that is active now (`adb shell am get-current-user`); for another profile run `QUEST_USER=10 tools/pull_logs.sh`. It uses `adb exec-out run-as org.proxypile.app --user <id> tar c -C files sessions`, so it needs a **debug** build, which is what `tools/deploy.sh` installs. At startup the app prints where logs will go:
 
 ```bash
 adb logcat -s godot:* | grep "session logs"
@@ -135,5 +135,5 @@ Definitions:
 2. Editor Settings → Export → Android: Java SDK path (JDK 17) and Android SDK path (`~/Library/Android/sdk`).
 3. Project → Install Android Build Template (creates `android/`, which is git-ignored).
 4. The Godot OpenXR Vendors plugin 5.2.0 is committed in `addons/godotopenxrvendors/`.
-5. Quest 3S: Developer Mode on (Meta Horizon app), USB debugging accepted in the headset.
+5. Quest 3S: Developer Mode on (Meta Horizon app), USB debugging accepted in the headset. Sign in to the **owner profile** (the account that enabled Developer Mode) before plugging in: on another profile the "Allow USB debugging?" prompt never appears and adb stays `unauthorized`.
 6. Run `tools/deploy.sh`, or Project → Export → Meta Quest 3S.
