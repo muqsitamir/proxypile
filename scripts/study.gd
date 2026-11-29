@@ -350,7 +350,7 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 				# parked proxy (P) may be a mistake or deliberate tidying; a ray pick of the
 				# wrong brick is a selection error.
 				_step["wrong_grabs"] += 1
-				if path in ["touch", "plate_touch"]:
+				if path == "touch":
 					_step["nontarget_touches"] += 1
 					_log("nontarget_touch", object_id, hand, path)
 				else:

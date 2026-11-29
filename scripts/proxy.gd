@@ -5,21 +5,6 @@ extends Node3D
 
 enum State { HELD, PARKED, FLYING, FADING }
 
-## A snapped mesh on the handheld baseplate can recall its brick's parked proxy.
-class Placement extends MeshInstance3D:
-	var source: Brick
-
-	func world_bounds_center() -> Vector3:
-		return global_transform * source.bounds_center
-
-	func set_hovered(value: bool) -> void:
-		var mat := material_override as StandardMaterial3D
-		mat.emission = Color.WHITE
-		mat.emission_energy_multiplier = 0.35
-		mat.emission_enabled = value
-
-
-var placement: Placement # Cleared when this brick proxy is picked up again.
 var source: Selectable
 var state := State.HELD
 ## Hand currently holding it ("" when parked).
@@ -57,14 +42,8 @@ func build(p_source: Selectable) -> void:
 	set_opacity(1.0)
 
 
-func mirror_part(part: MeshInstance3D, brick: Brick = null) -> MeshInstance3D:
-	var mi: MeshInstance3D
-	if brick != null:
-		var pickup := Placement.new()
-		pickup.source = brick
-		mi = pickup
-	else:
-		mi = MeshInstance3D.new()
+func mirror_part(part: MeshInstance3D) -> void:
+	var mi := MeshInstance3D.new()
 	mi.mesh = part.mesh
 	mi.transform = part.transform
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -76,7 +55,6 @@ func mirror_part(part: MeshInstance3D, brick: Brick = null) -> MeshInstance3D:
 	mi.material_override = material
 	_materials.append(material)
 	add_child(mi)
-	return mi
 
 
 ## Local point that is placed at the hold position: the baseplate's centre for the house

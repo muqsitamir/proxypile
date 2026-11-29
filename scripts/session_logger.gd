@@ -95,6 +95,7 @@ func begin(participant: int, group: String, handedness: String, participant_name
 		"accept_angle_deg": study.tolerance,
 		"tolerance_changes": [],
 		"proxy_scale": PPConfig.PROXY_SCALE,
+		"shelf_assist_radius_m": PPConfig.SHELF_ASSIST_RADIUS_M,
 		"mode_changes": [],
 	}
 	var new_results := {"schema_version": 1, "session": metadata, "trials": [], "in_progress": null}

@@ -95,60 +95,56 @@ func _run_test_mode() -> void:
 	print("  unrecorded Test scenarios checked")
 
 
-## Reuse the last placement after the handheld plate has moved away from the
-## parked proxy. Drive the actual controller trigger and ray for both routes.
+## Move the plate, try its attached mesh, then grab the floating proxy by the
+## same input route. Drive actual trigger edges for both touch and ray trials.
 func _check_plate_reuse(controller: XRControllerTracker, touch: bool) -> void:
 	var pm: ProxyManager = main.proxies
 	var parked := pm.proxy_for(main.study.target)
-	var handle := parked.placement
-	check(handle != null, "a permanent placement links to its parked proxy")
-	if handle == null:
-		return
 	var rest := parked.global_transform
 	var grip: XRController3D = main.right_input.grip_node
 	var aim: XRController3D = main.right_input.aim_node
 	var placed: MeshInstance3D = main.workshop.house.placed_parts[0]
 	var slot := placed.transform
+	var mirror := pm.house_proxy().get_child(-1) as MeshInstance3D
+	var before := mirror.global_transform
 	main.left_input.grip_node.global_position += Vector3(0.4, 0.05, 0.0)
+	main.left_input.grip_node.rotate_y(0.45)
 	await process_frame
 	await process_frame
 	check(parked.global_transform.is_equal_approx(rest), "moving the plate leaves the parked proxy in world space")
-	var center := handle.world_bounds_center()
-	var eye := center + Vector3(0, 0.25, 0.10)
-	grip.global_position = center if touch else eye
-	aim.global_transform = Transform3D(Basis.looking_at(center - eye), eye)
+	check(not mirror.global_transform.is_equal_approx(before) and mirror.transform.is_equal_approx(slot),
+		"the snapped copy moves and rotates with the handheld baseplate")
 	main.right_input.simulate_tracking = true
-	var events := []
-	var observe := func(e, _id, _hand, path):
-		if e == "grab":
-			events.append(path)
-	pm.proxy_event.connect(observe)
+	var center := mirror.global_transform * parked.source.bounds_center
+	var above := center + Vector3.UP * 0.35
+	grip.global_position = center if touch else above
+	aim.global_transform = Transform3D(Basis.looking_at(center - above, Vector3.BACK), above)
 	controller.set_input(&"trigger", 1.0)
 	await process_frame
 	await process_frame
-	check(events == ["plate_touch" if touch else "plate_ray"], "handheld attachment resolves the intended input path")
-	check(pm.held_proxy("right") == parked and pm.proxies.size() == 2, "picking the attachment recalls the same brick proxy")
-	check(placed.transform.is_equal_approx(slot) and handle.transform.is_equal_approx(slot), "both assembly copies keep their slot")
+	check(pm.held_proxy("right") == null and parked.global_transform.is_equal_approx(rest),
+		"selecting the attached brick by touch or ray leaves the parked proxy alone")
+	controller.set_input(&"trigger", 0.0)
+	await process_frame
+	await process_frame
+	center = parked.world_bounds_center()
+	above = center + Vector3.UP * 0.35
+	grip.global_position = center if touch else above
+	aim.global_transform = Transform3D(Basis.looking_at(center - above, Vector3.BACK), above)
+	controller.set_input(&"trigger", 1.0)
+	await process_frame
+	await process_frame
+	check(pm.held_proxy("right") == parked and pm.proxies.size() == 2,
+		"the original floating brick is reusable by touch or ray")
 	await _wait(PPConfig.PROXY_FLY_S + 0.05)
-	grip.global_position = eye + Vector3.RIGHT * 0.3
+	grip.global_position += Vector3.RIGHT * 0.25
 	controller.set_input(&"trigger", 0.0)
 	await process_frame
 	await process_frame
-	check(parked.state == Proxy.State.PARKED and not pm._brick_candidates().has(handle),
-		"after parking elsewhere, the old slot is no longer a pickup point")
-	var parked_center := parked.world_bounds_center()
-	var above := parked_center + Vector3.UP * 0.35
-	grip.global_position = above
-	aim.global_transform = Transform3D(Basis.looking_at(parked_center - above, Vector3.BACK), above)
-	controller.set_input(&"trigger", 1.0)
-	await process_frame
-	await process_frame
-	check(not events.is_empty() and events.back() == "parked_ray" and pm.held_proxy("right") == parked,
-		"pointing at the independently parked brick picks up the same proxy")
-	controller.set_input(&"trigger", 0.0)
-	await process_frame
-	await process_frame
-	pm.proxy_event.disconnect(observe)
+	check(parked.state == Proxy.State.PARKED and parked.global_position.distance_to(rest.origin) > 0.15,
+		"the reused proxy can be repositioned and parked again")
+	check(placed.transform.is_equal_approx(slot) and mirror.transform.is_equal_approx(slot),
+		"moving the reusable proxy leaves both snapped copies in their slot")
 	main.right_input.simulate_tracking = false
 
 
@@ -184,7 +180,18 @@ func _run() -> void:
 		check(geometry.x - b.world_bounds_radius() >= 10.0, "%s lies entirely beyond 10 m" % b.object_id)
 		var ang := geometry.y
 		check(ang < 8.0, "%s subtends %.1f deg" % [b.object_id, ang])
-	for i in [0, 1, 2]:
+	for origin in [eye, eye + Vector3.FORWARD * 0.6]:
+		for b in w.bricks:
+			var center := b.world_bounds_center()
+			var near_miss: Vector3 = center + Vector3.UP * 0.065
+			var direction: Vector3 = origin.direction_to(near_miss)
+			var box := b.local_bounds
+			check(box.intersects_segment(b.to_local(origin), b.to_local(origin + direction * PPConfig.RAY_LENGTH)) == null,
+				"assistance test ray actually misses the brick box")
+			check(ray.pick(origin, direction) == b, "a 6.5 cm near miss selects %s" % b.object_id)
+			check(ray.pick(origin, origin.direction_to(center + Vector3.UP * 0.09)) == null,
+				"a 9 cm vertical miss stays outside shelf assistance")
+	for i in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 		var gap := w.bricks[i].world_bounds_center().lerp(w.bricks[i + 1].world_bounds_center(), 0.5)
 		check(ray.pick(eye, eye.direction_to(gap)) == null, "aim between adjacent shelf bricks misses")
 	var b0: Brick = w.bricks[0]

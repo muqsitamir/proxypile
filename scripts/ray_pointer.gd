@@ -1,6 +1,6 @@
 class_name RayPointer
 extends Node3D
-## Brick rays hit oriented brick bounds. The baseplate retains angular assistance.
+## Direct hits take priority. Shelf brick aim assistance scales with ray distance.
 
 signal hover_changed(target: Node3D)
 
@@ -75,13 +75,11 @@ func _process(_delta: float) -> void:
 static func source_of(candidate: Node3D) -> Selectable:
 	if candidate is Selectable:
 		return candidate
-	if candidate is Proxy.Placement:
-		return (candidate as Proxy.Placement).source
 	return (candidate as Proxy).source
 
 
-## Select the frontmost direct hit, including when a parked proxy overlaps its
-## copy on the plate or a distant shelf brick. Angular assistance is anchor-only.
+## Parked brick proxies are direct hits only. Shelf assistance uses a fixed
+## physical radius around each brick centre to keep adjacent slots distinct.
 func pick(o: Vector3, dir: Vector3) -> Node3D:
 	if not candidates.is_valid():
 		return null
@@ -103,12 +101,17 @@ func pick(o: Vector3, dir: Vector3) -> Node3D:
 			if depth < nearest:
 				best = c
 				nearest = depth
-		elif source is House:
+		elif c is Brick or source is House:
 			var v: Vector3 = c.call("world_bounds_center") - o
-			if v.dot(dir) <= 0.0 or v.length() > PPConfig.RAY_LENGTH:
+			var distance := v.length()
+			if v.dot(dir) <= 0.0 or distance > PPConfig.RAY_LENGTH:
 				continue
-			var angle := maxf(0.0, v.angle_to(dir) - atan(float(c.call("world_bounds_radius")) / v.length()))
-			if angle <= deg_to_rad(PPConfig.ANCHOR_CONE_DEG) and angle < best_angle:
+			var angle := v.angle_to(dir)
+			var allowance := atan(PPConfig.SHELF_ASSIST_RADIUS_M / distance)
+			if source is House:
+				angle = maxf(0.0, angle - atan(float(c.call("world_bounds_radius")) / distance))
+				allowance = deg_to_rad(PPConfig.ANCHOR_CONE_DEG)
+			if angle <= allowance and angle < best_angle:
 				assisted = c
 				best_angle = angle
 	return best if best != null else assisted

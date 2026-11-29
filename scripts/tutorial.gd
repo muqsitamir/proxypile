@@ -122,7 +122,7 @@ func _prompt(name: String) -> String:
 		"release":
 			return "Blue: release the brick in your %s hand now." % pr if study.in_zone else "Not blue yet: move the brick back onto the white ghost."
 		"park_note":
-			return "Placed! A brick stays on the plate. Your reusable proxy stays where you let go."
+			return "Move the plate aside. The snapped brick goes with it. The cyan proxy floats where you released it."
 		"place":
 			var t := "Now the %s brick to its new white ghost, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [
 				BRICK_NAMES[study.target.object_id], np, pr]
@@ -130,7 +130,7 @@ func _prompt(name: String) -> String:
 				t += "\nCopies disappear when you let go: grab again as often as you like."
 			return t
 		"fly":
-			return "With your %s hand, touch or point at the parked orange proxy and %s.\nIf you left it on the plate, you can pick it up there." % [pr, grab]
+			return "With your %s hand, touch or point at the parked orange proxy and %s.\nFind the cyan proxy where you last released it." % [pr, grab]
 		"done":
 			return "Tutorial done.\nNext up: one practice build with 6 placements.\nPress A to continue."
 	return ""
