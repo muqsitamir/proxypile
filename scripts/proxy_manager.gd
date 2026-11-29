@@ -6,7 +6,7 @@ extends Node3D
 ## While a brick proxy is held and a baseplate proxy exists, the real brick follows:
 ##   brick = baseplate * (baseplate_proxy^-1 * brick_proxy)
 
-## event in {hover, select, create, grab, release, destroy, fly_to_hand, wrong_hand}; path in {ray, touch, ""}.
+## The path identifies shelf ray, parked ray, direct touch, or handheld plate touch/ray.
 signal proxy_event(event: String, object_id: String, hand: String, path: String)
 ## Trigger pressed while pointing at an object that belongs to the other hand.
 signal wrong_hand(hand: String, object_id: String)
@@ -93,8 +93,14 @@ func standing_count() -> int:
 
 
 func _brick_candidates() -> Array:
-	var out: Array = workshop.bricks.filter(func(b: Brick): return b.visible)
-	out.append_array(_parked_proxies(false))
+	var out: Array[Node3D] = []
+	for brick in workshop.bricks:
+		if brick.visible:
+			out.append(brick)
+	for p: Proxy in _parked_proxies(false):
+		out.append(p)
+		if is_instance_valid(p.placement):
+			out.append(p.placement)
 	return out
 
 
@@ -111,7 +117,7 @@ func _parked_proxies(house: bool) -> Array:
 func _on_hover(t: Node3D, hand: String) -> void:
 	if t == null or not active:
 		return
-	var obj := t as Selectable if t is Selectable else (t as Proxy).source
+	var obj := RayPointer.source_of(t)
 	proxy_event.emit("hover", obj.object_id, hand, "ray")
 
 
@@ -119,27 +125,38 @@ func _on_grab_started(hand: String) -> void:
 	if not active or held[hand] != null:
 		return
 	var input: HandInput = hands[hand]
-	# 1. Touch regrab of a parked proxy near the hand (permanent mode).
-	var near := _parked_near(hand, input.grab_transform().origin)
-	if near != null:
+	var ray: RayPointer = rays[hand]
+	var target := ray.hovered
+	if input.is_tracking():
+		var aim := input.aim_transform()
+		target = ray.pick(aim.origin, -aim.basis.z.normalized())
+		ray._set_hover(target)
+	var point := input.grab_transform().origin
+	var near := _parked_near(hand, point, target)
+	if near is Proxy:
 		_grab(near, hand, "touch")
 		return
-	# 2. Ray selection of a far object or a parked proxy.
-	var target: Node3D = (rays[hand] as RayPointer).hovered
+	var path := "ray"
+	if near is Proxy.Placement:
+		target = near
+		path = "plate_touch"
+	elif target is Proxy.Placement:
+		path = "plate_ray"
+	elif target is Proxy:
+		path = "parked_ray"
 	if target == null:
 		_check_wrong_hand(hand, input)
 		return
-	var obj: Selectable = target if target is Selectable else (target as Proxy).source
-	proxy_event.emit("select", obj.object_id, hand, "ray")
+	var obj := RayPointer.source_of(target)
+	proxy_event.emit("select", obj.object_id, hand, path)
 	input.haptic(0.3, 0.03)
 	var existing := proxy_for(obj)
 	if existing != null:
 		if existing.state == Proxy.State.PARKED:
-			# Never a duplicate: the parked proxy flies into the hand.
 			existing.start_fly(existing.global_transform)
 			_attach(existing, hand)
-			proxy_event.emit("fly_to_hand", obj.object_id, hand, "ray")
-			proxy_event.emit("grab", obj.object_id, hand, "ray")
+			proxy_event.emit("fly_to_hand", obj.object_id, hand, path)
+			proxy_event.emit("grab", obj.object_id, hand, path)
 		return
 	var p := Proxy.new()
 	add_child(p)
@@ -161,7 +178,7 @@ func _check_wrong_hand(hand: String, input: HandInput) -> void:
 	var hit := other.pick(aim.origin, -aim.basis.z.normalized())
 	if hit == null:
 		return
-	var obj: Selectable = hit if hit is Selectable else (hit as Proxy).source
+	var obj: Selectable = RayPointer.source_of(hit)
 	proxy_event.emit("wrong_hand", obj.object_id, hand, "ray")
 	wrong_hand.emit(hand, obj.object_id)
 
@@ -182,6 +199,7 @@ func _attach(p: Proxy, hand: String) -> void:
 		var saved := p.global_transform
 		var position := _hold_point(input, p.source) - saved.basis * p.hold_anchor()
 		p.grab_offset = input.grab_transform().affine_inverse() * Transform3D(saved.basis, position)
+	p.placement = null
 	p.hand = hand
 	held[hand] = p
 	(rays[hand] as RayPointer).enabled = false
@@ -244,7 +262,11 @@ func commit_placement(brick: Brick, pose: Transform3D) -> void:
 	var placed := workshop.house.place_brick(brick, pose)
 	var anchor := house_proxy()
 	if anchor != null:
-		anchor.mirror_part(placed)
+		var parked := proxy_for(brick)
+		if mode == "P" and parked != null and parked.state == Proxy.State.PARKED:
+			parked.placement = anchor.mirror_part(placed, brick) as Proxy.Placement
+		else:
+			anchor.mirror_part(placed)
 
 
 ## Where a proxy of `obj` is held relative to the grip (see PPConfig.*_HOLD_OFFSET).
@@ -267,14 +289,22 @@ func _hold_point(input: HandInput, obj: Selectable) -> Vector3:
 	return g.origin + flat * o.z + side * o.x + Vector3.UP * o.y
 
 
-func _parked_near(hand: String, point: Vector3) -> Proxy:
-	var best: Proxy = null
+func _parked_near(hand: String, point: Vector3, aimed: Node3D) -> Node3D:
+	var best: Node3D = null
 	var best_d := PPConfig.TOUCH_GRAB_RADIUS
 	for p: Proxy in _parked_proxies(hand == other_hand()):
-		var d := p.distance_to_point(point)
-		if d <= best_d:
-			best = p
-			best_d = d
+		var targets: Array[Node3D] = [p]
+		if is_instance_valid(p.placement):
+			targets.append(p.placement)
+		for candidate in targets:
+			var box := p.source.local_bounds
+			var local := candidate.to_local(point).clamp(box.position, box.end)
+			var d := candidate.to_global(local).distance_to(point)
+			if d <= PPConfig.TOUCH_GRAB_RADIUS and candidate == aimed:
+				return candidate
+			if d < best_d:
+				best = candidate
+				best_d = d
 	return best
 
 

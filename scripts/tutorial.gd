@@ -122,7 +122,7 @@ func _prompt(name: String) -> String:
 		"release":
 			return "Blue: release the brick in your %s hand now." % pr if study.in_zone else "Not blue yet: move the brick back onto the white ghost."
 		"park_note":
-			return "Placed! The brick copy also stays in the air.\nAll copies are cleared at the end of each trial."
+			return "Placed! A brick stays on the plate. Your reusable proxy stays where you let go."
 		"place":
 			var t := "Now the %s brick to its new white ghost, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [
 				BRICK_NAMES[study.target.object_id], np, pr]
@@ -130,7 +130,7 @@ func _prompt(name: String) -> String:
 				t += "\nCopies disappear when you let go: grab again as often as you like."
 			return t
 		"fly":
-			return "%s hand: point at the orange brick again and %s:\nits floating copy flies back to your hand." % [pr, grab]
+			return "With your %s hand, touch or point at the parked orange proxy and %s.\nIf you left it on the plate, you can pick it up there." % [pr, grab]
 		"done":
 			return "Tutorial done.\nNext up: one practice build with 6 placements.\nPress A to continue."
 	return ""
@@ -210,7 +210,7 @@ func on_proxy_event(event: String, object_id: String, hand: String, path: String
 					_placed()
 					_advance()
 		"fly":
-			if event == "fly_to_hand" and object_id == study.target.object_id:
+			if event == "grab" and object_id == study.target.object_id:
 				_advance()
 
 

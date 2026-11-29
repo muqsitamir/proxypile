@@ -61,5 +61,18 @@ func _rebuild() -> void:
 	update_bounds()
 
 
+## Distance to the shelf target centre and angular diameter of its oriented pick box,
+## as seen from the headset at the start of a step (including repeat uses).
+func shelf_geometry_from(eye: Vector3) -> Vector2:
+	var directions := PackedVector3Array()
+	var span := 0.0
+	for i in 8:
+		var direction := (home_transform * local_bounds.get_endpoint(i) - eye).normalized()
+		for other in directions:
+			span = maxf(span, direction.angle_to(other))
+		directions.append(direction)
+	return Vector2(eye.distance_to(home_transform * bounds_center), rad_to_deg(span))
+
+
 func reset_home() -> void:
 	global_transform = home_transform

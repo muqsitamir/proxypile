@@ -207,6 +207,7 @@ func _begin_step(i: int) -> void:
 		"wrong_selections": 0, "nontarget_touches": 0, "outside_releases": 0,
 		"tracking_lost": 0.0, "frames": 0, "frame_time": 0.0, "max_delta": 0.0,
 	}
+	_step["shelf_geometry"] = target.shelf_geometry_from(get_viewport().get_camera_3d().global_position)
 	var already := proxies.held_proxy(proxies.preferred_hand)
 	if already != null and already.source == target:
 		_step["target_path"] = "held"
@@ -340,7 +341,7 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 				_step["target_path"] = "create"
 		"fly_to_hand":
 			if object_id == target.object_id and _step["target_path"] == "":
-				_step["target_path"] = "fly_to_hand"
+				_step["target_path"] = "fly_to_hand" if path == "ray" else path
 		"grab":
 			if object_id == target.object_id and _step["target_path"] == "":
 				_step["target_path"] = path # "touch"; a ray grab follows create or fly_to_hand
@@ -349,7 +350,7 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 				# parked proxy (P) may be a mistake or deliberate tidying; a ray pick of the
 				# wrong brick is a selection error.
 				_step["wrong_grabs"] += 1
-				if path == "touch":
+				if path in ["touch", "plate_touch"]:
 					_step["nontarget_touches"] += 1
 					_log("nontarget_touch", object_id, hand, path)
 				else:
@@ -376,6 +377,7 @@ func _finish_step() -> void:
 		sel = step_time
 	var row := {
 		"trial_id": seg["trial"]["id"], "step": step_index + 1,
+		"shelf_distance_m": _step["shelf_geometry"].x, "shelf_pick_span_deg": _step["shelf_geometry"].y,
 		"brick": target.object_id, "slot": slot_id,
 		"step_time": step_time, "selection_time": sel, "manipulation_time": step_time - sel,
 		"wrong_grabs": _step["wrong_grabs"], "regrabs": _step["regrabs"],

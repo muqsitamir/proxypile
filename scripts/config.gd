@@ -2,7 +2,7 @@ class_name PPConfig
 extends RefCounted
 ## All study constants live here so they can be changed in one place.
 
-const BUILD_VERSION := "0.3.0"
+const BUILD_VERSION := "0.4.0"
 
 # --- Acceptance zone (step ends when the brick proxy is released inside it) ---
 const ACCEPT_POS_MM := 20.0
@@ -21,13 +21,13 @@ const PLATE_HEIGHT := 0.0096 # baseplate / roof plate thickness (1/3 brick)
 const BASEPLATE_STUDS := 16
 
 # --- Layout (seat at the world origin, participant faces -Z) ---
-const ROOM_SIZE := 8.0
+const ROOM_SIZE := 20.0
 const ROOM_CENTER := Vector3(0.0, 0.0, -1.5)
 const ROOM_HEIGHT := 3.0
 const TABLE_DISTANCE := 3.0
 const TABLE_TOP := 0.75
 const TABLE_SIZE := Vector2(1.0, 0.7)
-const SHELF_DISTANCE := 4.0
+const SHELF_DISTANCE := 11.0
 const SHELF_ANGLE_DEG := 35.0 # to the right of straight ahead
 const SHELF_LEVELS := [0.45, 0.8, 1.15] # top surface height of each board
 const SHELF_SIZE := Vector3(1.0, 1.35, 0.35)
@@ -46,8 +46,8 @@ const PROXY_ALPHA := 0.7
 const PROXY_FADE_S := 0.15
 const PROXY_FLY_S := 0.2
 const TOUCH_GRAB_RADIUS := 0.06
-const SELECT_CONE_DEG := 3.0
-const RAY_LENGTH := 6.0
+const ANCHOR_CONE_DEG := 3.0
+const RAY_LENGTH := 14.0
 
 # --- Hand tracking ---
 const PINCH_PRESS := 0.02

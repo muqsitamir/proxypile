@@ -1,6 +1,6 @@
 class_name Room
 extends Node3D
-## Builds the plain 8 x 8 m workshop: room shell, build table and parts shelf.
+## Builds the plain 20 x 20 m workshop: room shell, build table and parts shelf.
 ## The shell (floor, walls, ceiling) is hidden in passthrough; table and shelf stay.
 
 var shell: Node3D

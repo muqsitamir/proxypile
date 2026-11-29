@@ -1,9 +1,6 @@
 class_name RayPointer
 extends Node3D
-## Thin selection ray for one hand. Hovers the selectable nearest to the ray,
-## snapping to the closest one within a small cone (PPConfig.SELECT_CONE_DEG).
-## Candidates come from a Callable returning Array of Node3D that provide
-## world_bounds_center() / world_bounds_radius() and set_hovered(bool).
+## Brick rays hit oriented brick bounds. The baseplate retains angular assistance.
 
 signal hover_changed(target: Node3D)
 
@@ -71,36 +68,50 @@ func _process(_delta: float) -> void:
 	_beam.position = Vector3(0, 0, -length / 2)
 	_dot.visible = target != null
 	_dot.position = Vector3(0, 0, -length)
-	var d := maxf(length, 0.3) * 0.006
+	var d := clampf(length * 0.006, 0.002, 0.009)
 	_dot.scale = Vector3.ONE * d
 
 
-## The best candidate for a ray, or null. Exact hits (ray through the bounding sphere)
-## win; otherwise the nearest within the snap cone.
+static func source_of(candidate: Node3D) -> Selectable:
+	if candidate is Selectable:
+		return candidate
+	if candidate is Proxy.Placement:
+		return (candidate as Proxy.Placement).source
+	return (candidate as Proxy).source
+
+
+## Select the frontmost direct hit, including when a parked proxy overlaps its
+## copy on the plate or a distant shelf brick. Angular assistance is anchor-only.
 func pick(o: Vector3, dir: Vector3) -> Node3D:
 	if not candidates.is_valid():
 		return null
 	var best: Node3D = null
-	var best_score := INF
-	var best_center := INF
-	var cone := deg_to_rad(PPConfig.SELECT_CONE_DEG)
+	var nearest := INF
+	var assisted: Node3D = null
+	var best_angle := INF
+	var end := o + dir * PPConfig.RAY_LENGTH
 	for c: Node3D in candidates.call():
 		if not c.is_visible_in_tree():
 			continue
-		var v: Vector3 = c.call("world_bounds_center") - o
-		var dist := v.length()
-		if dist < 0.02 or v.dot(dir) <= 0.0:
-			continue
-		var r: float = c.call("world_bounds_radius")
-		var ang_center := v.angle_to(dir)
-		var score := maxf(0.0, ang_center - atan(r / dist))
-		if score > cone:
-			continue
-		if score < best_score - 1e-6 or (absf(score - best_score) <= 1e-6 and ang_center < best_center):
-			best = c
-			best_score = score
-			best_center = ang_center
-	return best
+		var source := source_of(c)
+		var inv := c.global_transform.affine_inverse()
+		var local_origin := inv * o
+		var box := source.local_bounds
+		var hit = local_origin if box.has_point(local_origin) else box.intersects_segment(local_origin, inv * end)
+		if hit != null:
+			var depth := o.distance_to(c.global_transform * Vector3(hit))
+			if depth < nearest:
+				best = c
+				nearest = depth
+		elif source is House:
+			var v: Vector3 = c.call("world_bounds_center") - o
+			if v.dot(dir) <= 0.0 or v.length() > PPConfig.RAY_LENGTH:
+				continue
+			var angle := maxf(0.0, v.angle_to(dir) - atan(float(c.call("world_bounds_radius")) / v.length()))
+			if angle <= deg_to_rad(PPConfig.ANCHOR_CONE_DEG) and angle < best_angle:
+				assisted = c
+				best_angle = angle
+	return best if best != null else assisted
 
 
 func _set_hover(t: Node3D) -> void:

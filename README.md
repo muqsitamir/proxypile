@@ -2,17 +2,17 @@
 
 AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a plain 20 × 20 m workshop. A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 11 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
 
 ```
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
 ```
 
-Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate proxy and are outside the set of grab targets.
+Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
 
 Two proxy techniques are compared:
 - **Temporary (T)**: a proxy fades out (0.15 s) when released.
-- **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. Proxies and the assembly reset between trials or on restart.
+- **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. If you left a brick proxy at a successful placement, touching or pointing at that brick on the handheld plate also recalls the same proxy, even after moving the plate. The snapped brick stays attached. Once you take the proxy and park it somewhere else, the old slot stops acting as a pickup point. Proxies and the assembly reset between trials or on restart.
 
 These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once before the second pass begins. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
 
@@ -73,11 +73,11 @@ The menu always reads the controllers, so in hand-tracking mode the experimenter
 | Select / grab | trigger, the index-finger button (press 0.6 / release 0.4); the side grip button is unused | thumb tip to index tip < 2 cm (release > 3 cm) |
 | Confirm | A | A, or a left-hand pinch held 1 s |
 
-The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. The ray snaps to the nearest selectable within 3°.
+The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. The brick ray must intersect a brick’s oriented bounding box and picks the closest hit. Only baseplate selection has a 3° allowance.
 
 ### Shelf target size
 
-From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.67° to 1.55°** at distances of **3.98 m to 4.06 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that qualify by angular size under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
+From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.225° to 0.570°** at eye-to-centre distances of **10.981 m to 11.012 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that meet both the distance and angular-size criteria under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
 
 ## Logs
 
@@ -88,9 +88,11 @@ Each session writes one folder `sessions/<name>_<PID>_<yyyymmdd-hhmmss>/`, flush
 | `results.json` | Rolling results for comparison and reporting. Includes session metadata, a `trials` array with one entry per finished or abandoned attempt, and per-step timings, errors, and proxy metrics. After an app pause, `in_progress` can contain the active attempt and its completed steps. |
 | `session.json` | participant ID and name, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
 | `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path, attempt`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab` (ray pick of the wrong brick), `nontarget_touch` (touch grab of another parked proxy), `step_done`, `tracking_lost, tracking_back`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
-| `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs (= wrong selections + non-target touches), regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode, plus: `attempt` (1, +1 per restart), `use` (1 = first use of the brick in the trial, 2 = reselection), `target_path` (`create`, `fly_to_hand`, `touch` or `held`), `wrong_selections`, `nontarget_touches`, `outside_releases` (target released outside the zone), `tracking_lost_s` (head or either hand untracked), `fps_mean`, `fps_min`, and `trial_completed` (0 for steps of a restarted, skipped or cut-off trial: drop these in analysis) |
+| `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs (= wrong selections + non-target touches), regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode, plus: `attempt` (1, +1 per restart), `use` (1 = first use of the brick in the trial, 2 = reselection), `target_path` (`create`, `fly_to_hand` from the shelf, `parked_ray`, `touch`, `plate_ray`, `plate_touch` or `held`), `wrong_selections`, `nontarget_touches`, `outside_releases` (target released outside the zone), `tracking_lost_s` (head or either hand untracked), `fps_mean`, `fps_min`, and `trial_completed` (0 for steps of a restarted, skipped or cut-off trial: drop these in analysis) |
 | `tutorial.csv` | diagnostics only, not study data: about 2 rows per second during the tutorial (stage, which hand holds which proxy, live and closest distance/angle errors) plus every tutorial proxy event |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
+
+Build 0.4.0 records `shelf_distance_m` and `shelf_pick_span_deg` in each completed step (JSON and CSV). These measure the distance to the shelf target centre and angular diameter of its selectable box from the headset at step start, including when a participant later picks up a nearby proxy.
 
 The app replaces `results.json` after every trial attempt, using a temporary file so an interrupted write leaves the previous checkpoint available. For timed-trial comparisons, use entries in `trials` with `completed = true` and `practice = false`.
 
@@ -125,7 +127,7 @@ Definitions:
 | `shaders/outline.gdshader`, `scripts/halo.gd` | Halo: back-face box shell with a constant on-screen width |
 | `shaders/ghost.gdshader`, `scripts/ghost.gd` | Pulsing ghost at the goal pose |
 | `scripts/hand_input.gd` | Per-hand input abstraction (controllers / hand tracking) |
-| `scripts/ray_pointer.gd` | Thin ray, hover highlight, 3° snap cone |
+| `scripts/ray_pointer.gd` | Direct brick ray hits, baseplate aim assistance and hover feedback |
 | `scripts/proxy_manager.gd`, `proxy.gd`, `proxy_arc.gd` | Proxies, T/P modes, the world mapping, bezier arcs |
 | `scripts/session_plan.gd`, `study.gd` | Session order, trials, steps, acceptance, timing |
 | `scripts/session_logger.gd` | Log files |

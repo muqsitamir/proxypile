@@ -6,7 +6,7 @@ extends Node
 ## user 10, whose external storage adb cannot read, so pull logs from a debug build with
 ## tools/pull_logs.sh (adb run-as). Buffers are flushed after every trial.
 const EVENTS_HEADER := "t,trial_t,trial,step,practice,event,object,hand,path,attempt"
-const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,angle_raw_deg,tolerance_mm_deg,input_mode,display_mode,attempt,use,target_path,wrong_selections,nontarget_touches,outside_releases,tracking_lost_s,fps_mean,fps_min,trial_completed"
+const STEPS_HEADER := "participant,group,technique,clutter,cell,trial,trial_index,practice,step,brick,slot,step_time_s,selection_time_s,manipulation_time_s,wrong_grabs,regrabs,proxies_created,proxies_standing,distance_mm,angle_deg,angle_raw_deg,tolerance_mm_deg,input_mode,display_mode,attempt,use,target_path,wrong_selections,nontarget_touches,outside_releases,tracking_lost_s,fps_mean,fps_min,shelf_distance_m,shelf_pick_span_deg,trial_completed"
 const POSES_HEADER := "t,trial,step,practice,object,px,py,pz,qx,qy,qz,qw"
 const RESULTS_FILE := "results.json"
 
@@ -190,6 +190,7 @@ func _on_step(r: Dictionary) -> void:
 		str(r["attempt"]), str(r["use"]), r["target_path"],
 		str(r["wrong_selections"]), str(r["nontarget_touches"]), str(r["outside_releases"]),
 		"%.3f" % r["tracking_lost_s"], "%.1f" % r["fps_mean"], "%.1f" % r["fps_min"],
+		"%.4f" % r["shelf_distance_m"], "%.4f" % r["shelf_pick_span_deg"],
 	])))
 
 

@@ -64,6 +64,11 @@ func _run_test_mode() -> void:
 	left_grip.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
 	await _place_current(main.workshop, main.proxies, st, right_grip)
 	check(main.workshop.house.placed_parts.size() == 1, "placements work in Test")
+	await _check_plate_reuse(right, false)
+	st.load_test_scenario(st.seg_index)
+	st.confirm()
+	await _place_current(main.workshop, main.proxies, st, right_grip)
+	await _check_plate_reuse(right, true)
 	await _tap(left, &"ax_button")
 	var elapsed := st.trial_clock
 	await process_frame
@@ -88,6 +93,63 @@ func _run_test_mode() -> void:
 	XRServer.remove_tracker(left)
 	XRServer.remove_tracker(right)
 	print("  unrecorded Test scenarios checked")
+
+
+## Reuse the last placement after the handheld plate has moved away from the
+## parked proxy. Drive the actual controller trigger and ray for both routes.
+func _check_plate_reuse(controller: XRControllerTracker, touch: bool) -> void:
+	var pm: ProxyManager = main.proxies
+	var parked := pm.proxy_for(main.study.target)
+	var handle := parked.placement
+	check(handle != null, "a permanent placement links to its parked proxy")
+	if handle == null:
+		return
+	var rest := parked.global_transform
+	var grip: XRController3D = main.right_input.grip_node
+	var aim: XRController3D = main.right_input.aim_node
+	var placed: MeshInstance3D = main.workshop.house.placed_parts[0]
+	var slot := placed.transform
+	main.left_input.grip_node.global_position += Vector3(0.4, 0.05, 0.0)
+	await process_frame
+	await process_frame
+	check(parked.global_transform.is_equal_approx(rest), "moving the plate leaves the parked proxy in world space")
+	var center := handle.world_bounds_center()
+	var eye := center + Vector3(0, 0.25, 0.10)
+	grip.global_position = center if touch else eye
+	aim.global_transform = Transform3D(Basis.looking_at(center - eye), eye)
+	main.right_input.simulate_tracking = true
+	var events := []
+	var observe := func(e, _id, _hand, path):
+		if e == "grab":
+			events.append(path)
+	pm.proxy_event.connect(observe)
+	controller.set_input(&"trigger", 1.0)
+	await process_frame
+	await process_frame
+	check(events == ["plate_touch" if touch else "plate_ray"], "handheld attachment resolves the intended input path")
+	check(pm.held_proxy("right") == parked and pm.proxies.size() == 2, "picking the attachment recalls the same brick proxy")
+	check(placed.transform.is_equal_approx(slot) and handle.transform.is_equal_approx(slot), "both assembly copies keep their slot")
+	await _wait(PPConfig.PROXY_FLY_S + 0.05)
+	grip.global_position = eye + Vector3.RIGHT * 0.3
+	controller.set_input(&"trigger", 0.0)
+	await process_frame
+	await process_frame
+	check(parked.state == Proxy.State.PARKED and not pm._brick_candidates().has(handle),
+		"after parking elsewhere, the old slot is no longer a pickup point")
+	var parked_center := parked.world_bounds_center()
+	var above := parked_center + Vector3.UP * 0.35
+	grip.global_position = above
+	aim.global_transform = Transform3D(Basis.looking_at(parked_center - above, Vector3.BACK), above)
+	controller.set_input(&"trigger", 1.0)
+	await process_frame
+	await process_frame
+	check(not events.is_empty() and events.back() == "parked_ray" and pm.held_proxy("right") == parked,
+		"pointing at the independently parked brick picks up the same proxy")
+	controller.set_input(&"trigger", 0.0)
+	await process_frame
+	await process_frame
+	pm.proxy_event.disconnect(observe)
+	main.right_input.simulate_tracking = false
 
 
 func _move_stick(controller: XRControllerTracker, direction: Vector2) -> void:
@@ -118,8 +180,13 @@ func _run() -> void:
 		var dir := (b.world_bounds_center() - eye).normalized()
 		check(ray.pick(eye, dir) == b, "ray straight at %s picks it" % b.object_id)
 		# Subtended angle must stay under 8 degrees.
-		var ang := rad_to_deg(2.0 * atan(b.world_bounds_radius() / (b.world_bounds_center() - eye).length()))
+		var geometry := b.shelf_geometry_from(eye)
+		check(geometry.x - b.world_bounds_radius() >= 10.0, "%s lies entirely beyond 10 m" % b.object_id)
+		var ang := geometry.y
 		check(ang < 8.0, "%s subtends %.1f deg" % [b.object_id, ang])
+	for i in [0, 1, 2]:
+		var gap := w.bricks[i].world_bounds_center().lerp(w.bricks[i + 1].world_bounds_center(), 0.5)
+		check(ray.pick(eye, eye.direction_to(gap)) == null, "aim between adjacent shelf bricks misses")
 	var b0: Brick = w.bricks[0]
 	var d0 := (b0.world_bounds_center() - eye).normalized()
 	var off := d0.rotated(Vector3.UP, deg_to_rad(6.0))
@@ -350,6 +417,7 @@ func _run_more4() -> void:
 		check(w.house.placed_parts.back().transform.is_equal_approx(slot), "placement snaps to its exact slot")
 		check(hp._materials.size() == i + 2, "current baseplate proxy mirrors all placements")
 		check(target.global_transform.is_equal_approx(target.home_transform), "placed supply brick returns to shelf")
+		check(pm._brick_candidates().size() == w.bricks.size(), "temporary placements provide no nearby pickup points")
 		if i == 0:
 			pm._on_grab_ended("left") # next step recreates an anchor with the placement already on it
 		await _wait(0.65)
@@ -377,6 +445,8 @@ func _run_more4() -> void:
 			check(r["fps_mean"] > 0.0 and r["fps_min"] > 0.0 and r["fps_min"] <= r["fps_mean"] + 0.01,
 				"step %d frame rate %.1f / %.1f" % [k + 1, r["fps_mean"], r["fps_min"]])
 			check(r["tracking_lost_s"] >= 0.0, "tracking loss logged")
+			check(r["shelf_distance_m"] >= 10.0 and r["shelf_pick_span_deg"] > 0.0 and r["shelf_pick_span_deg"] < 8.0,
+				"step records distant shelf geometry relative to the headset")
 		for r in rows:
 			check(absf(r["distance_mm"] - 3.0) < 0.2 and absf(r["angle_deg"] - 4.0) < 0.2,
 				"errors %.2f mm %.2f deg" % [r["distance_mm"], r["angle_deg"]])
