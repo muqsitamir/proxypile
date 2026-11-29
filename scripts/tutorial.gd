@@ -6,13 +6,21 @@ extends Node
 
 const BRICKS := ["B03", "B05"] # orange 1x4, purple 2x2: easy to tell apart
 ## 2 bricks x 2 placements: the first is fully guided, the rest are on the participant's own.
-const PLACEMENTS := [
-	{"brick": "B03", "x": -2, "z": -1.5, "yaw": 90},
-	{"brick": "B05", "x": 1, "z": -1, "yaw": 0},
-	{"brick": "B03", "x": -3.5, "z": 1, "yaw": 0},
-	{"brick": "B05", "x": -2, "z": 2, "yaw": 0},
-]
-const BRICK_NAMES := {"B03": "orange", "B05": "purple"}
+const PATTERNS := {"T": "Paddle", "P": "Bench"}
+const PLACEMENTS := {
+	"T": [
+		{"brick": "B03", "x": -0.5, "z": 3, "yaw": 0},
+		{"brick": "B05", "x": -1, "z": -4, "yaw": 0},
+		{"brick": "B03", "x": -0.5, "z": -1, "yaw": 0},
+		{"brick": "B05", "x": 1, "z": -4, "yaw": 0},
+	],
+	"P": [
+		{"brick": "B03", "x": -2, "z": -0.5, "yaw": 90},
+		{"brick": "B05", "x": -3, "z": 1, "yaw": 0},
+		{"brick": "B03", "x": 2, "z": -0.5, "yaw": 90},
+		{"brick": "B05", "x": 3, "z": 1, "yaw": 0},
+	],
+}
 
 var study: Study
 var workshop: Workshop
@@ -61,7 +69,7 @@ func begin(tech: String) -> void:
 func _setup_round() -> void:
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
-	var placement: Dictionary = PLACEMENTS[round]
+	var placement: Dictionary = PLACEMENTS[technique][round]
 	var brick: Brick = workshop.bricks_by_id[placement["brick"]]
 	study.target = brick
 	study.goal_local = House.goal_transform(placement)
@@ -91,8 +99,8 @@ func _process(delta: float) -> void:
 			proxies.other_hand().to_upper(), _grab_verb(), proxies.other_hand().to_upper()]
 	ui.set_prompt(text)
 	var done := name == "done"
-	ui.status.set_text("%s\nTutorial\n%s" % [PPConfig.TECHNIQUE_NAMES[technique],
-		"Done" if done else "Step %d of %d" % [round + 1, PLACEMENTS.size()]])
+	ui.status.set_text("%s\nTutorial · %s\n%s" % [PPConfig.TECHNIQUE_NAMES[technique], PATTERNS[technique],
+		"Done" if done else "Step %d of %d" % [round + 1, PLACEMENTS[technique].size()]])
 	_diag_t -= delta
 	if _diag_t <= 0.0:
 		_diag_t = 0.5
@@ -125,12 +133,12 @@ func _prompt(name: String) -> String:
 			return "Move the plate aside. The snapped brick goes with it. The cyan proxy floats where you released it."
 		"place":
 			var t := "Now the %s brick to its new white ghost, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [
-				BRICK_NAMES[study.target.object_id], np, pr]
+				study.target.shape, np, pr]
 			if technique == "T" and round == 1:
 				t += "\nCopies disappear when you let go: grab again as often as you like."
 			return t
 		"fly":
-			return "With your %s hand, touch or point at the parked orange proxy and %s.\nFind the cyan proxy where you last released it." % [pr, grab]
+			return "With your %s hand, touch or point at the parked 1×4 proxy and %s.\nFind the cyan proxy where you last released it." % [pr, grab]
 		"done":
 			return "Tutorial done.\nNext up: one practice build with 6 placements.\nPress A to continue."
 	return ""

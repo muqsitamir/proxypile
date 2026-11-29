@@ -8,7 +8,7 @@ The participant sits in a plain 20 × 20 m workshop. A build table 3 m straight 
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
 ```
 
-Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
+The shelf holds exactly one piece of each shape. Seven rectangular footprints (1×1 through 1×4 and 2×2 through 2×4) share the shelf with a T, an L, a three-stud corner, a Z and a U. Colour is a secondary cue. Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
 
 Two proxy techniques are compared:
 - **Temporary (T)**: a proxy fades out (0.15 s) when released.
@@ -40,6 +40,8 @@ Everyone completes the same four conditions. The participant number assigns the 
 | B | P02, P06, P10, … | T-High, T-Low \| P-Low, P-High |
 | C | P03, P07, P11, … | P-Low, P-High \| T-High, T-Low |
 | D | P04, P08, P12, … | P-High, P-Low \| T-Low, T-High |
+
+Each participant assembles 20 different patterns across the two tutorials, two practice builds and 16 timed trials. The tutorials build a Paddle and a Bench. The remaining patterns are assigned in matched pairs: the piece sequence, repeat spacing and required orientation match, and the goal positions form different outlines. Participants 1–4 and 5–8 receive the opposite pattern-to-technique assignments within each order group. This eight-participant cycle repeats. The trial's pattern name and build version are recorded in the rolling results.
 
 Trial order within a cell is shuffled with a seed from the participant number. The trial contents come from `data/trials.json`.
 
@@ -77,7 +79,7 @@ The non-preferred hand's ray selects the baseplate; the preferred hand's ray sel
 
 ### Shelf target size
 
-From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.225° to 0.570°** at eye-to-centre distances of **10.981 m to 11.012 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that meet both the distance and angular-size criteria under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
+From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.218° to 0.570°** at eye-to-centre distances of **10.981 m to 11.012 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that meet both the distance and angular-size criteria under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
 
 ## Logs
 
@@ -113,7 +115,7 @@ Definitions:
 - **manipulation time**: step time minus selection time.
 - **wrong grab**: grabbing a proxy of a non-target brick.
 - **regrab**: grabbing the target or baseplate proxy again within the same step.
-- **angular error**: the smallest error over the brick's symmetric turns about its own up axis (1×2, 1×4, 2×3, 2×4: 0/180°; 2×2: 0/90/180/270°). `angle_raw_deg` holds the unsymmetrised error.
+- **angular error**: the smallest error over the brick's symmetric turns about its own up axis (quarter turns for squares, half turns for rectangular bars and Z, full turns for T, L, Corner and U). `angle_raw_deg` holds the unsymmetrised error.
 - **wrong_hand** event: trigger pressed while pointing at an object that belongs to the other hand. The participant sees a 3 s hint.
 
 ## Code map

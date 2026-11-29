@@ -5,44 +5,74 @@ extends SceneTree
 const SEED := 20261125
 const OUT := "res://data/trials.json"
 ## Each occupied cell reserves up to four studs across and two studs deep.
-const PRACTICE := {"name": "Steps", "rows": ["#...", "##..", "###."]}
+const PRACTICE := [
+	{"name": "Steps", "rows": ["#...", "##..", "###."]},
+	{"name": "Tile", "rows": ["###.", "###."]},
+]
 const LOW := [
-	{"name": "Arch", "rows": [".##.", "#..#", "#..#"]},
-	{"name": "Bridge", "rows": ["####", "#..#"]},
-	{"name": "Chevron", "rows": ["#..#", ".##.", ".##."]},
-	{"name": "Corner", "rows": ["#...", "#...", "#...", "###."]},
-	{"name": "Cross", "rows": [".#..", "###.", ".#..", ".#.."]},
-	{"name": "Zigzag", "rows": ["##..", ".##.", "..##"]},
+	[
+		{"name": "Bridge", "rows": ["####", "#..#"]},
+		{"name": "Pennant", "rows": ["###.", ".##.", ".#.."]},
+		{"name": "Corner", "rows": ["#...", "#...", "#...", "###."]},
+		{"name": "Cross", "rows": [".#..", "###.", ".#..", ".#.."]},
+		{"name": "Zigzag", "rows": ["##..", ".##.", "..##"]},
+		{"name": "Fork", "rows": ["#.#.", "###.", ".#.."]},
+	],
+	[
+		{"name": "Boot", "rows": ["#...", "#...", "##..", "##.."]},
+		{"name": "Crook", "rows": [".##.", "##..", "#...", "#..."]},
+		{"name": "Chair", "rows": ["#...", "###.", "#.#."]},
+		{"name": "Ledge", "rows": ["####", "##.."]},
+		{"name": "Hook", "rows": [".###", ".#.#", ".#.."]},
+		{"name": "Crank", "rows": ["#...", "####", "...#"]},
+	],
 ]
 const HIGH := [
-	{"name": "Hourglass", "rows": ["####", ".##.", ".##.", ".##.", ".##.", ".##.", "####"]},
-	{"name": "Rocket", "rows": [".##.", ".##.", ".##.", ".##.", "####", "####", ".##."]},
+	[
+		{"name": "Hourglass", "rows": ["####", ".##.", ".##.", ".##.", ".##.", ".##.", "####"]},
+		{"name": "Rocket", "rows": [".##.", ".##.", ".##.", ".##.", "####", "####", ".##."]},
+	],
+	[
+		{"name": "Key", "rows": ["###.", "#.#.", "###.", ".#..", ".#..", ".###", ".##.", ".###"]},
+		{"name": "Mug", "rows": ["##..", "####", "##.#", "##.#", "####", "##.."]},
+	],
 ]
 
 var rng := RandomNumberGenerator.new()
 var footprints := {}
+var cell_offsets := {}
 
 
 func _initialize() -> void:
-	rng.seed = SEED
 	var bricks: Array = PPConfig.SHELF_BRICKS.map(func(b): return b["id"])
 	for brick in PPConfig.SHELF_BRICKS:
-		footprints[brick["id"]] = PPConfig.BRICK_SHAPES[brick["shape"]]
+		var shape: String = brick["shape"]
+		var size := PPConfig.shape_size(shape)
+		footprints[brick["id"]] = size
+		var offsets: Array[Vector2i] = []
+		for z in size.y:
+			for x in size.x:
+				if PPConfig.BRICK_SHAPES[shape][z][x] == "#":
+					offsets.append(Vector2i(z, size.x - 1 - x)) # goal yaw is 90 degrees
+		cell_offsets[brick["id"]] = offsets
 	var data := {
-		"version": 2, "seed": SEED, "generated_by": "tools/generate_trials.gd",
+		"version": 3, "seed": SEED, "generated_by": "tools/generate_trials.gd",
 		"bricks": bricks, "techniques": {},
 	}
-	for technique in ["T", "P"]:
+	for bank in 2:
+		var technique: String = ["T", "P"][bank]
+		# Paired layouts request identical bricks in identical order.
+		rng.seed = SEED
 		var order := bricks.duplicate()
 		_shuffle(order)
-		var cell := {"practice": [_trial("%s-PR-01" % technique, "Low", PRACTICE, order, 0, true)],
+		var cell := {"practice": [_trial("%s-PR-01" % technique, "Low", PRACTICE[bank], order, 0, true)],
 			"Low": [], "High": []}
 		var offset := 3
-		for i in LOW.size():
-			cell["Low"].append(_trial("%s-Low-%02d" % [technique, i + 1], "Low", LOW[i], order, offset, false))
+		for i in LOW[bank].size():
+			cell["Low"].append(_trial("%s-Low-%02d" % [technique, i + 1], "Low", LOW[bank][i], order, offset, false))
 			offset += 3
-		for i in HIGH.size():
-			cell["High"].append(_trial("%s-High-%02d" % [technique, i + 1], "High", HIGH[i], order, offset, false))
+		for i in HIGH[bank].size():
+			cell["High"].append(_trial("%s-High-%02d" % [technique, i + 1], "High", HIGH[bank][i], order, offset, false))
 			offset += 9
 		data["techniques"][technique] = cell
 	var file := FileAccess.open(OUT, FileAccess.WRITE)
@@ -87,8 +117,10 @@ func _placements(rows: Array, bricks: Array) -> Array:
 		left = mini(left, row.find("#"))
 		right = maxi(right, row.rfind("#"))
 	var steps := []
+	var motif: Array[Vector2i] = []
 	var z_edge := 0
-	for row: String in rows:
+	for row_index in rows.size():
+		var row: String = rows[row_index]
 		var row_depth := 0
 		var column := 0
 		while column < row.length():
@@ -107,7 +139,8 @@ func _placements(rows: Array, bricks: Array) -> Array:
 			# Pack adjacent cells as one row of touching bricks, keeping gaps in the pattern.
 			var centre := 2 * (start + column - 1 - left - right)
 			var x_edge := roundi(centre - span * 0.5)
-			for _i in range(start, column):
+			for col in range(start, column):
+				motif.append(Vector2i(col, row_index))
 				var brick: String = bricks[steps.size()]
 				var studs: Vector2i = footprints[brick]
 				steps.append({"brick": brick, "slot": "S%02d" % (steps.size() + 1),
@@ -117,4 +150,52 @@ func _placements(rows: Array, bricks: Array) -> Array:
 	for step: Dictionary in steps:
 		step["z"] -= z_edge / 2 # integer studs so the centred build stays on the grid
 	assert(steps.size() == bricks.size())
+	_connect_layout(steps, motif)
 	return steps
+
+
+## Grow the intended silhouette outwards from its first piece. Each new outline
+## touches existing studs along an edge and stays near its nominal pattern cell.
+## This determines final slots only; the participant still sees the paired task order.
+func _connect_layout(steps: Array, motif: Array[Vector2i]) -> void:
+	var occupied := {}
+	var queue: Array[int] = [0]
+	for index in queue:
+		for other in motif.size():
+			if not queue.has(other) and (motif[index] - motif[other]).length_squared() == 1:
+				queue.append(other)
+	assert(queue.size() == steps.size())
+	for index in queue:
+		var step: Dictionary = steps[index]
+		var size: Vector2i = footprints[step.brick]
+		var offsets: Array = cell_offsets[step.brick]
+		var half := Vector2(size.y, size.x) * 0.5
+		var desired := Vector2(step.x, step.z) - half
+		var best := Vector2i.ZERO
+		var best_cost := INF
+		var edge := PPConfig.BASEPLATE_STUDS / 2
+		for z in range(-edge, edge - size.x + 1):
+			for x in range(-edge, edge - size.y + 1):
+				var corner := Vector2i(x, z)
+				var distance := Vector2(corner).distance_squared_to(desired)
+				if distance >= best_cost:
+					continue
+				var touches := occupied.is_empty()
+				var overlaps := false
+				for offset: Vector2i in offsets:
+					var cell := corner + offset
+					if occupied.has(cell):
+						overlaps = true
+						break
+					for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+						if occupied.has(cell + side):
+							touches = true
+							break
+				if touches and not overlaps:
+					best_cost = distance
+					best = corner
+		assert(best_cost < INF, "No connected slot fits")
+		for offset: Vector2i in offsets:
+			occupied[best + offset] = true
+		step.x = best.x + half.x
+		step.z = best.y + half.y

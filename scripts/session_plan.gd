@@ -31,13 +31,17 @@ func build(p_participant: int, trials: Dictionary) -> void:
 	for block in 2:
 		var tech: String = order[block * 2][0]
 		segments.append({"type": "tutorial", "technique": tech})
-		var practice: Array = techs[tech]["practice"]
+		# Swap pattern banks after each complete four-group order cycle.
+		var bank := tech
+		if trials.get("version", 0) >= 3 and ((participant - 1) / 4) % 2 == 1:
+			bank = "P" if tech == "T" else "T"
+		var practice: Array = techs[bank]["practice"]
 		for i in practice.size():
 			segments.append(_trial_seg(tech, "practice", practice[i], i + 1, practice.size(), true))
 		for c in 2:
 			var cell_index := block * 2 + c
 			var clutter: String = order[cell_index][1]
-			var list: Array = (techs[tech][clutter] as Array).duplicate()
+			var list: Array = (techs[bank][clutter] as Array).duplicate()
 			var rng := RandomNumberGenerator.new()
 			rng.seed = participant * 1000 + cell_index
 			for i in range(list.size() - 1, 0, -1):
@@ -52,6 +56,8 @@ func build(p_participant: int, trials: Dictionary) -> void:
 
 
 func _trial_seg(tech: String, clutter: String, trial: Dictionary, index: int, count: int, practice: bool) -> Dictionary:
+	trial = trial.duplicate()
+	trial["id"] = tech + str(trial["id"]).substr(1)
 	return {
 		"type": "trial", "technique": tech, "cell": "%s-%s" % [tech, clutter],
 		"clutter": trial["clutter"], "practice": practice, "trial": trial,

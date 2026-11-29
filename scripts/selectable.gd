@@ -30,7 +30,7 @@ func add_part(mesh: Mesh, xform: Transform3D, material: Material, part_name := "
 
 
 ## Recompute the bounding sphere from the parts' AABBs.
-func update_bounds() -> void:
+func update_bounds(outline: Mesh = null) -> void:
 	var box := AABB()
 	var first := true
 	for p in parts:
@@ -43,7 +43,7 @@ func update_bounds() -> void:
 	if halo == null:
 		halo = Halo.new()
 		add_child(halo)
-	halo.fit(halo_bounds())
+	halo.fit(halo_bounds(), outline)
 
 
 ## Box the halo is drawn around. Defaults to the whole object.

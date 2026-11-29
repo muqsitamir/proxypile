@@ -22,9 +22,15 @@ func _init() -> void:
 	visible = false
 
 
-func fit(box: AABB) -> void:
-	(mesh as BoxMesh).size = box.size
-	position = box.get_center()
+func fit(box: AABB, outline: Mesh = null) -> void:
+	if outline != null:
+		mesh = outline
+		position = Vector3.ZERO
+		_material.set_shader_parameter("outline_center", box.get_center())
+		_material.set_shader_parameter("outline_half_size", box.size * 0.5)
+	else:
+		(mesh as BoxMesh).size = box.size
+		position = box.get_center()
 
 
 func set_color(c: Color, w := 1.0) -> void:

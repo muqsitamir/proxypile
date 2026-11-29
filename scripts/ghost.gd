@@ -51,7 +51,7 @@ func show_at(p_shape: String, xform: Transform3D) -> void:
 	if p_shape != shape:
 		shape = p_shape
 		body.mesh = Brick.mesh_for(shape)
-		halo.fit(body.mesh.get_aabb())
+		halo.fit(body.mesh.get_aabb(), body.mesh)
 	transform = xform
 	visible = true
 	_place_beam()

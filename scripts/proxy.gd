@@ -31,7 +31,7 @@ func build(p_source: Selectable) -> void:
 		mirror_part(p)
 	halo = Halo.new()
 	add_child(halo)
-	halo.fit(source.halo_bounds())
+	halo.fit(source.halo_bounds(), (source as Brick).mesh_instance.mesh if source is Brick else null)
 	arc = ProxyArc.new()
 	add_child(arc)
 	if source is House:

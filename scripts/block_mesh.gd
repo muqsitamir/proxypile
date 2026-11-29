@@ -7,6 +7,42 @@ const STUD_SEGMENTS := 12
 static var _cache := {}
 
 
+## Mesh only occupied studs. Emit faces along the outline so translucent
+## proxies and ghosts have neither interior walls nor filled-in cutouts.
+static func get_brick(shape: String) -> ArrayMesh:
+	if _cache.has(shape):
+		return _cache[shape]
+	var rows: Array = PPConfig.BRICK_SHAPES[shape]
+	var size := PPConfig.shape_size(shape)
+	var pitch := PPConfig.STUD_PITCH
+	var h := PPConfig.BRICK_HEIGHT
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in size.y:
+		for x in size.x:
+			if rows[z][x] != "#":
+				continue
+			var a := Vector3((x - size.x * 0.5) * pitch, 0, (z - size.y * 0.5) * pitch)
+			var b := a + Vector3.RIGHT * pitch
+			var c := b + Vector3.BACK * pitch
+			var d := a + Vector3.BACK * pitch
+			var up := Vector3.UP * h
+			_quad(st, a, b, c, d, Vector3.DOWN)
+			_quad(st, a + up, b + up, c + up, d + up, Vector3.UP)
+			if x == 0 or rows[z][x - 1] == ".":
+				_quad(st, a, d, d + up, a + up, Vector3.LEFT)
+			if x + 1 == size.x or rows[z][x + 1] == ".":
+				_quad(st, b, c, c + up, b + up, Vector3.RIGHT)
+			if z == 0 or rows[z - 1][x] == ".":
+				_quad(st, a, b, b + up, a + up, Vector3.FORWARD)
+			if z + 1 == size.y or rows[z + 1][x] == ".":
+				_quad(st, d, c, c + up, d + up, Vector3.BACK)
+			add_cylinder(st, (a + c) * 0.5 + up, PPConfig.STUD_DIAMETER / 2, PPConfig.STUD_HEIGHT)
+	var mesh := st.commit()
+	_cache[shape] = mesh
+	return mesh
+
+
 ## Mesh for a brick of `studs` (x, z) and `height`, cached by size.
 static func get_block(studs: Vector2i, height: float, with_studs := true) -> ArrayMesh:
 	var key := "%d_%d_%.4f_%s" % [studs.x, studs.y, height, with_studs]

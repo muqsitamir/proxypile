@@ -2,7 +2,7 @@ class_name PPConfig
 extends RefCounted
 ## All study constants live here so they can be changed in one place.
 
-const BUILD_VERSION := "0.4.1"
+const BUILD_VERSION := "0.5.0"
 
 # --- Acceptance zone (step ends when the brick proxy is released inside it) ---
 const ACCEPT_POS_MM := 20.0
@@ -80,30 +80,43 @@ const BRICK_COLORS := {
 	"tan": Color(0.78, 0.66, 0.45),
 }
 
-## Brick footprints in studs (width along local X, length along local Z).
+## Top views, one row per local Z coordinate and one character per stud.
+## These outlines drive the brick meshes, build guides and layout dimensions.
 const BRICK_SHAPES := {
-	"1x2": Vector2i(1, 2),
-	"1x4": Vector2i(1, 4),
-	"2x2": Vector2i(2, 2),
-	"2x3": Vector2i(2, 3),
-	"2x4": Vector2i(2, 4),
+	"1x1": ["#"],
+	"1x2": ["#", "#"],
+	"1x3": ["#", "#", "#"],
+	"1x4": ["#", "#", "#", "#"],
+	"2x2": ["##", "##"],
+	"2x3": ["##", "##", "##"],
+	"2x4": ["##", "##", "##", "##"],
+	"T": ["#.", "##", "#."],
+	"L": ["#.", "#.", "#.", "##"],
+	"Corner": ["#.", "##"],
+	"Z": [".#", "##", "#."],
+	"U": ["##", "#.", "#.", "##"],
 }
 
-## The 12 shelf bricks, in shelf order (3 boards x 4, left to right, bottom board first).
-## Look-alikes (same colour, different shape) sit next to each other.
+
+static func shape_size(shape: String) -> Vector2i:
+	var rows: Array = BRICK_SHAPES[shape]
+	return Vector2i(rows[0].length(), rows.size())
+
+
+## One supply piece per outline, in shelf order.
 const SHELF_BRICKS := [
 	{"id": "B01", "shape": "2x4", "color": "green"},
 	{"id": "B02", "shape": "2x3", "color": "green"},
 	{"id": "B03", "shape": "1x4", "color": "orange"},
 	{"id": "B04", "shape": "1x2", "color": "orange"},
 	{"id": "B05", "shape": "2x2", "color": "purple"},
-	{"id": "B06", "shape": "2x3", "color": "purple"},
-	{"id": "B07", "shape": "1x4", "color": "white"},
-	{"id": "B08", "shape": "2x4", "color": "white"},
-	{"id": "B09", "shape": "2x2", "color": "charcoal"},
-	{"id": "B10", "shape": "1x2", "color": "charcoal"},
-	{"id": "B11", "shape": "2x3", "color": "tan"},
-	{"id": "B12", "shape": "2x4", "color": "tan"},
+	{"id": "B06", "shape": "T", "color": "purple"},
+	{"id": "B07", "shape": "1x3", "color": "white"},
+	{"id": "B08", "shape": "L", "color": "white"},
+	{"id": "B09", "shape": "Corner", "color": "charcoal"},
+	{"id": "B10", "shape": "1x1", "color": "charcoal"},
+	{"id": "B11", "shape": "Z", "color": "tan"},
+	{"id": "B12", "shape": "U", "color": "tan"},
 ]
 
 ## Participant order groups. P01=A, P02=B, P03=C, P04=D, then repeating.

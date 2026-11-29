@@ -236,7 +236,7 @@ func _process(delta: float) -> void:
 
 ## Errors of a brick against a goal pose: x = position error (mm), y = angle error (deg)
 ## as the smallest over the brick's symmetric equivalents about its own up axis
-## (1x2, 1x4, 2x3, 2x4: 0/180 deg; 2x2: 0/90/180/270 deg), z = raw angle error (deg).
+## (based on the occupied studs of the shape), z = raw angle error (deg).
 static func pose_errors(brick: Brick, goal: Transform3D) -> Vector3:
 	var cur := brick.global_transform
 	var dist_mm := cur.origin.distance_to(goal.origin) * 1000.0

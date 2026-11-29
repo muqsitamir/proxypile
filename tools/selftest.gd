@@ -11,6 +11,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	await process_frame
+	_check_pattern_sets()
 	await _run_test_mode()
 	await _run()
 	print("SELFTEST %s (%d failures)" % ["PASSED" if failures == 0 else "FAILED", failures])
@@ -21,6 +22,38 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 		print("  FAIL: " + what)
+
+
+func _check_pattern_sets() -> void:
+	var trials := SessionPlan.load_trials()
+	var allocation := {}
+	for participant in range(1, 9):
+		var plan := SessionPlan.new()
+		plan.build(participant, trials)
+		var names := {}
+		for segment in plan.segments:
+			if segment.type != "trial":
+				continue
+			var trial: Dictionary = segment.trial
+			check(not names.has(trial.pattern), "each trial builds a distinct pattern")
+			names[trial.pattern] = true
+			check(str(trial.id).begins_with(segment.technique + "-"), "trial ID matches assigned technique")
+			var key := "%s/%s" % [plan.group, trial.pattern]
+			if participant <= 4:
+				allocation[key] = segment.technique
+			else:
+				check(allocation.get(key) != null and allocation[key] != segment.technique,
+					"pattern switches techniques in the second order cycle")
+		check(names.size() == 18, "one unique pattern per practice or timed build")
+	for cell in ["practice", "Low", "High"]:
+		var first: Array = trials.techniques.T[cell]
+		var second: Array = trials.techniques.P[cell]
+		for i in first.size():
+			var a: Array = first[i].steps
+			var b: Array = second[i].steps
+			for j in a.size():
+				check(a[j].brick == b[j].brick and a[j].yaw == b[j].yaw,
+					"paired builds request the same piece and orientation at each step")
 
 
 func _run_test_mode() -> void:
@@ -691,20 +724,22 @@ func _run_zone() -> void:
 		w.house.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0.01, 0.02, -0.03)),
 		w.house.global_transform * Transform3D(Basis(Vector3.FORWARD, PI / 4), Vector3(-0.08, 0.1, 0.03))]
 	# Symmetric equivalents about the brick's own up axis read as 0 deg (raw keeps the turn).
-	for id in ["B04", "B03", "B05", "B06", "B01"]: # 1x2, 1x4, 2x2, 2x3, 2x4
-		var b: Brick = w.bricks_by_id[id]
+	var shelf_shapes := {}
+	for b in w.bricks:
+		check(not shelf_shapes.has(b.shape), "unique shelf shape " + b.shape)
+		shelf_shapes[b.shape] = true
+		var expected := 2
+		if b.shape in ["1x1", "2x2"]:
+			expected = 4
+		elif b.shape in ["T", "L", "Corner", "U"]:
+			expected = 1
 		for goal: Transform3D in goals:
-			var turns := [0.0, 90.0, 180.0, 270.0] if b.shape == "2x2" else [0.0, 180.0]
-			for deg in turns:
+			for turn in 4:
+				var deg := turn * 90.0
 				b.global_transform = goal * Transform3D(Basis(Vector3.UP, deg_to_rad(deg)), Vector3.ZERO)
 				var e := Study.pose_errors(b, goal)
-				check(e.y < 0.1 and e.x < 0.01, "%s turned %d: %.2f deg" % [id, deg, e.y])
-				check(absf(e.z - deg if deg <= 180.0 else e.z - (360.0 - deg)) < 0.1, "raw angle keeps the turn")
-		# A 90 deg turn is NOT equivalent for a 2x4.
-		if b.shape == "2x4":
-			var goal: Transform3D = goals[2]
-			b.global_transform = goal * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
-			check(Study.pose_errors(b, goal).y > 89.0, "2x4 turned 90 deg is 90 deg off")
+				check(st.is_in_zone(e) == (turn % (4 / expected) == 0), "%s symmetry at %d degrees" % [b.shape, deg])
+				check(absf(e.z - minf(deg, 360.0 - deg)) < 0.1, "raw angle keeps the turn")
 		b.reset_home()
 	# Random small offsets (<= 15 mm, <= 15 deg about a random axis, plus symmetric turns) are in the zone.
 	var rng := RandomNumberGenerator.new()
