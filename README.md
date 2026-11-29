@@ -2,47 +2,58 @@
 
 AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds a 16 × 16 stud baseplate with a half-built house. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a plain 8 × 8 m workshop. A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf about 4 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
 
 ```
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
 ```
 
+Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate proxy and are outside the set of grab targets.
+
 Two proxy techniques are compared:
 - **Temporary (T)**: a proxy fades out (0.15 s) when released.
-- **Permanent (P)**: a released proxy parks in mid-air with a cyan halo. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand.
+- **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. Proxies and the assembly reset between trials or on restart.
 
-These are crossed with two clutter levels: **Low** (3-brick working set, 6 steps) and **High** (9 bricks, 18 steps).
+These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once before the second pass begins. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
 
 ## Running a session
 
 1. Put the headset on the participant, who is seated, facing the table. Launch **ProxyPile** (Library → Unknown Sources).
-2. **Start screen** (experimenter, with the controllers):
+2. **Start screen** (experimenter, with the controllers). Choose **Participant** with the thumbstick and **A**.
    - **Thumbstick left/right** changes the participant number. The group is derived from it: P01 = A, P02 = B, P03 = C, P04 = D, then repeating.
    - **B** toggles the preferred hand.
-   - **A** starts. This also recenters, so the participant should look straight ahead at the table when you press it.
+   - **A** opens name entry. Move around the keyboard with either thumbstick, select characters with **A**, and delete with **B**. Select **Done** to return to setup. A physical keyboard can also type the name when the keyboard panel is open. **X** reopens name entry.
+   - Once the name is set, **A** starts the session. This also recenters, so the participant should look straight ahead at the table when you press it.
 3. The session runs by itself. Each proxy block runs in this order:
    - a **tutorial** (2 bricks, step-by-step prompts, not logged), finished with **A**
-   - **3 practice trials** (2 Low and 1 High, logged with `practice = 1`)
+   - **one practice build** (6 placements, logged with `practice = 1`)
    - the block's two timed cells (6 Low trials × 6 steps, 2 High trials × 18 steps)
    - after each cell: "Take off the headset for a short questionnaire". The scene dims, and **A** continues.
-4. Before every trial: "Press A when ready". The trial clock starts on that press.
-5. In each step, the goal is a bright pulsing white ghost with a white outline and a thin vertical guide beam. The same ghost appears on the baseplate proxy. A thin line from the real brick to the ghost turns from grey to blue as it gets close. In the tutorial and practice only, a live `mm / °` readout floats above the house. The baseplate glows **yellow**, the target brick has a **red** halo. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing the brick proxy inside the zone ends the step: a click sound, haptics on both hands, and the next ghost after 0.5 s. A release outside the zone does not end the step.
+4. Before every trial: "Press A when ready". The clock starts on that press. During timed trials, the status panel above the table shows elapsed time until the final placement.
+5. In each step, the goal is a bright pulsing white ghost with a white outline and a thin vertical guide beam. The same ghost appears on the baseplate proxy. A thin line from the real brick to the ghost turns from grey to blue as it gets close. In the tutorial and practice only, a live `mm / °` readout floats above the baseplate. The baseplate glows **yellow**, the target brick has a **red** halo. The brick halo turns **blue** inside the acceptance zone (< 20 mm and < 20°). Releasing inside the zone snaps the brick into the assembly and confirms the placement with a click and haptics. The next ghost appears after 0.5 s. A release outside the zone lets the participant retry the same placement.
 
-Order groups (cells in order; the `|` separates the two proxy blocks):
+Everyone completes the same four conditions. The participant number assigns the order so that practice or fatigue is less likely to favour one technique or working-set size. The vertical bar separates the two proxy blocks.
 
-| Group | Order |
-| --- | --- |
-| A | T-Low, T-High \| P-High, P-Low |
-| B | T-High, T-Low \| P-Low, P-High |
-| C | P-Low, P-High \| T-High, T-Low |
-| D | P-High, P-Low \| T-Low, T-High |
+| Group | Participant numbers | Order |
+| --- | --- | --- |
+| A | P01, P05, P09, … | T-Low, T-High \| P-High, P-Low |
+| B | P02, P06, P10, … | T-High, T-Low \| P-Low, P-High |
+| C | P03, P07, P11, … | P-Low, P-High \| T-High, T-Low |
+| D | P04, P08, P12, … | P-High, P-Low \| T-Low, T-High |
 
 Trial order within a cell is shuffled with a seed from the participant number. The trial contents come from `data/trials.json`.
 
+### Test mode
+
+Choose **Test** at launch. No participant details are needed and no session files are written. The picker covers both tutorials, both practice builds, all timed trials in the four conditions, the questionnaire breaks, and the completion screen.
+
+- **Thumbstick left/right** changes the scenario type. **Up/down** picks a trial or break when there are several choices.
+- **A** loads the scenario. For a trial, press **A** again when ready, just as a participant would.
+- **X** reopens the picker from any test scenario. From the picker, **X** resumes the current scenario, **A** switches to the selected one, and **B** returns to the launch screen.
+
 ### Experimenter menu (hidden)
 
-Hold **both thumbstick clicks for 2 s**. Use the thumbstick up/down to move and **A** to select:
+Hold **both thumbstick clicks for 2 s**. The trial clock stops while the menu is open. Use either thumbstick up/down to move, **A** to select, and **B** to close.
 
 - Pause / Resume (the trial clock stops)
 - Restart trial
@@ -64,28 +75,35 @@ The menu always reads the controllers, so in hand-tracking mode the experimenter
 
 The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. The ray snaps to the nearest selectable within 3°.
 
+### Shelf target size
+
+From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.67° to 1.55°** at distances of **3.98 m to 4.06 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that qualify by angular size under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
+
 ## Logs
 
-Each session writes one folder `sessions/<PID>_<yyyymmdd-hhmmss>/`, flushed after every trial:
+Each session writes one folder `sessions/<name>_<PID>_<yyyymmdd-hhmmss>/`, flushed after every trial. The folder uses a filename-safe form of the name. The numeric ID still drives counterbalancing and appears in the study CSVs.
 
 | File | Contents |
 | --- | --- |
-| `session.json` | participant, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
+| `results.json` | Rolling results for comparison and reporting. Includes session metadata, a `trials` array with one entry per finished or abandoned attempt, and per-step timings, errors, and proxy metrics. After an app pause, `in_progress` can contain the active attempt and its completed steps. |
+| `session.json` | participant ID and name, group, build version, date, handedness, input mode, display mode, device, thresholds, and every mode change |
 | `events.csv` | `t, trial_t, trial, step, practice, event, object, hand, path, attempt`. Events: `hover, select, create, grab, release, destroy, fly_to_hand, wrong_grab` (ray pick of the wrong brick), `nontarget_touch` (touch grab of another parked proxy), `step_done`, `tracking_lost, tracking_back`, plus `trial_start, trial_end, trial_abort, trial_restart, trial_skip, pause, resume` |
 | `steps.csv` | one row per completed step: step, selection and manipulation time, wrong grabs (= wrong selections + non-target touches), regrabs, proxies created, proxies standing, distance error (mm), angular error (deg), practice flag, input and display mode, plus: `attempt` (1, +1 per restart), `use` (1 = first use of the brick in the trial, 2 = reselection), `target_path` (`create`, `fly_to_hand`, `touch` or `held`), `wrong_selections`, `nontarget_touches`, `outside_releases` (target released outside the zone), `tracking_lost_s` (head or either hand untracked), `fps_mean`, `fps_min`, and `trial_completed` (0 for steps of a restarted, skipped or cut-off trial: drop these in analysis) |
 | `tutorial.csv` | diagnostics only, not study data: about 2 rows per second during the tutorial (stage, which hand holds which proxy, live and closest distance/angle errors) plus every tutorial proxy event |
 | `poses.csv` | 30 Hz while a step runs: head, both hands, every proxy (position + quaternion), long format |
 
-On the Quest the folder is `user://sessions`, which is the app's internal storage (`/data/user/<id>/org.proxypile.app/files/sessions`). Each headset profile is a separate Android user with its own copy of the app and its own logs: the owner profile is user 0, a second profile is e.g. user 10 (`adb shell pm list users`). adb cannot read app folders on `/sdcard` for secondary users, so pull the logs from the debug build with:
+The app replaces `results.json` after every trial attempt, using a temporary file so an interrupted write leaves the previous checkpoint available. For timed-trial comparisons, use entries in `trials` with `completed = true` and `practice = false`.
+
+On the Quest the app automatically saves results under `user://sessions` (`/data/user/<id>/org.proxypile.app/files/sessions`). Each headset profile is a separate Android user with its own copy of the app and its own logs: the owner profile is user 0, a second profile is e.g. user 10 (`adb shell pm list users`). To transfer the saved files from a connected Quest debug build, run this command manually on your Mac from the project folder.
 
 ```bash
 tools/pull_logs.sh
 ```
 
-This copies everything into `sessions_from_quest/sessions/` (git-ignored). It pulls from the profile that is active now (`adb shell am get-current-user`); for another profile run `QUEST_USER=10 tools/pull_logs.sh`. It uses `adb exec-out run-as org.proxypile.app --user <id> tar c -C files sessions`, so it needs a **debug** build, which is what `tools/deploy.sh` installs. At startup the app prints where logs will go:
+This copies everything into `sessions_from_quest/sessions/` (git-ignored). Look for `<name>_<PID>_<yyyymmdd-hhmmss>/results.json` inside that directory. The script pulls from the profile that is active now (`adb shell am get-current-user`); for another profile run `QUEST_USER=10 tools/pull_logs.sh`. It uses `adb exec-out run-as org.proxypile.app --user <id> tar c -C files sessions`, so it needs a **debug** build, which is what `tools/deploy.sh` installs. When a participant session starts, the app prints its log path.
 
 ```bash
-adb logcat -s godot:* | grep "session logs"
+adb logcat -s godot:* | grep "ProxyPile: logging to"
 ```
 
 Definitions:
@@ -102,10 +120,10 @@ Definitions:
 | --- | --- |
 | `scripts/config.gd` | **All study constants**: acceptance zone, scale, layout, proxy settings, colours, brick set, order groups |
 | `scripts/main.gd` | Entry point: XR session, builds everything, routes A / menu input |
-| `scripts/workshop.gd`, `room.gd`, `house.gd` | Room shell, table, shelf, baseplate + house, 24 goal slots (10 top, 7 wall face, 7 roof) |
+| `scripts/workshop.gd`, `room.gd`, `house.gd` | Room shell, table, shelf, baseplate and attached placements |
 | `scripts/brick.gd`, `scenes/brick.tscn`, `block_mesh.gd` | Procedural bricks (box + cylinder studs) with `shape` and `color_name` exports |
 | `shaders/outline.gdshader`, `scripts/halo.gd` | Halo: back-face box shell with a constant on-screen width |
-| `shaders/ghost.gdshader`, `scripts/ghost.gd` | Grey see-through ghost at the goal pose |
+| `shaders/ghost.gdshader`, `scripts/ghost.gd` | Pulsing ghost at the goal pose |
 | `scripts/hand_input.gd` | Per-hand input abstraction (controllers / hand tracking) |
 | `scripts/ray_pointer.gd` | Thin ray, hover highlight, 3° snap cone |
 | `scripts/proxy_manager.gd`, `proxy.gd`, `proxy_arc.gd` | Proxies, T/P modes, the world mapping, bezier arcs |

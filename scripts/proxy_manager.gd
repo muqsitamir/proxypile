@@ -167,9 +167,6 @@ func _check_wrong_hand(hand: String, input: HandInput) -> void:
 
 
 func _grab(p: Proxy, hand: String, path: String) -> void:
-	if p.source is House:
-		# Regrabbed baseplate comes back level, turning about its own centre.
-		p.place_at(p.global_transform * p.hold_anchor())
 	p.state = Proxy.State.HELD
 	_attach(p, hand)
 	proxy_event.emit("grab", p.source.object_id, hand, path)
@@ -181,12 +178,10 @@ func _attach(p: Proxy, hand: String) -> void:
 		p.state = Proxy.State.HELD
 		p.grab_offset = input.grab_transform().affine_inverse() * p.global_transform
 	else:
-		# Arrives centred in the hand, keeping the object's world orientation.
-		# Arrives where a new proxy would appear: level, at the hold position.
+		# A ray regrab arrives at the hold position while keeping the parked orientation.
 		var saved := p.global_transform
-		p.place_at(_hold_point(input, p.source))
-		p.grab_offset = input.grab_transform().affine_inverse() * p.global_transform
-		p.global_transform = saved
+		var position := _hold_point(input, p.source) - saved.basis * p.hold_anchor()
+		p.grab_offset = input.grab_transform().affine_inverse() * Transform3D(saved.basis, position)
 	p.hand = hand
 	held[hand] = p
 	(rays[hand] as RayPointer).enabled = false
@@ -197,15 +192,24 @@ func _on_grab_ended(hand: String) -> void:
 	var p: Proxy = held[hand]
 	if p == null:
 		return
+	# Release can arrive before this frame's proxy update. Capture the tracked pose now.
+	var input: HandInput = hands[hand]
+	if input.is_tracking() and p.state == Proxy.State.HELD:
+		p.global_transform = input.grab_transform() * p.grab_offset
+		if active:
+			_drive_bricks()
 	held[hand] = null
 	(rays[hand] as RayPointer).enabled = true
 	p.hand = ""
-	proxy_event.emit("release", p.source.object_id, hand, "")
 	if mode == "P":
 		p.state = Proxy.State.PARKED
 		p.set_opacity(1.0)
 	else:
 		_fade_out(p)
+	proxy_event.emit("release", p.source.object_id, hand, "")
+	# Release ends the world preview. The proxy itself keeps its parked pose in P mode.
+	if p.source is Brick:
+		(p.source as Brick).reset_home()
 
 
 func _fade_out(p: Proxy) -> void:
@@ -232,6 +236,15 @@ func _destroy(p: Proxy) -> void:
 func clear_all() -> void:
 	for p in proxies.duplicate():
 		_destroy(p)
+	for ray: RayPointer in rays.values():
+		ray._set_hover(null)
+
+
+func commit_placement(brick: Brick, pose: Transform3D) -> void:
+	var placed := workshop.house.place_brick(brick, pose)
+	var anchor := house_proxy()
+	if anchor != null:
+		anchor.mirror_part(placed)
 
 
 ## Where a proxy of `obj` is held relative to the grip (see PPConfig.*_HOLD_OFFSET).

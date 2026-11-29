@@ -1,6 +1,6 @@
 class_name StudyUI
 extends Node3D
-## World-locked panels: status above the build table (technique, trial, step; no timer),
+## World-locked panels: build status and elapsed timed-trial time above the table,
 ## a prompt panel in front of the seat, and a dimmer used during questionnaire breaks.
 
 var study: Study
@@ -8,19 +8,25 @@ var camera: XRCamera3D
 var status: Panel3D
 var prompt: Panel3D
 var dimmer: MeshInstance3D
+var test_banner: Panel3D
 var _hint := ""
 var _hint_t := 0.0
 var _prompt_text := ""
+var _shown_second := -1
 
 
 func setup(p_study: Study, p_camera: XRCamera3D) -> void:
 	study = p_study
 	camera = p_camera
-	status = Panel3D.new(Vector2(0.75, 0.3), 64)
+	status = Panel3D.new(Vector2(0.75, 0.39), 53)
 	add_child(status)
 	# Above the build table, facing the seat; scaled up because it is 3 m away.
 	status.global_transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 1.4),
 		Vector3(0, PPConfig.TABLE_TOP + 0.62, -PPConfig.TABLE_DISTANCE))
+	test_banner = Panel3D.new(Vector2(0.75, 0.085), 43)
+	add_child(test_banner)
+	test_banner.global_transform = status.global_transform.translated(Vector3(0, 0.35, 0))
+	show_test_banner(false)
 	prompt = Panel3D.new(Vector2(1.1, 0.46), 44)
 	add_child(prompt)
 	# Left of the line of sight to the table (the shelf is on the right), facing the seat.
@@ -54,8 +60,8 @@ func _make_dimmer() -> void:
 
 
 func _process(delta: float) -> void:
-	# The step counter changes without a state change.
-	if study != null and study.state == Study.State.STEP:
+	if study.state in [Study.State.STEP, Study.State.STEP_DONE] and not study.seg["practice"] \
+			and int(study.trial_clock) != _shown_second:
 		refresh()
 	if _hint_t > 0.0:
 		_hint_t -= delta
@@ -69,14 +75,12 @@ func _ready_text() -> String:
 	var steps: int = s["trial"]["steps"].size()
 	var prev: Dictionary = study.plan.segments[study.seg_index - 1] if study.seg_index > 0 else {}
 	var head := ""
-	if s["practice"] and s["index"] == 1:
-		head = "Practice starts: %d practice trials.\n" % s["count"]
-	elif not s["practice"] and prev.get("practice", false):
+	if not s["practice"] and prev.get("practice", false):
 		head = "Practice done. Timed trials start now.\n"
 	elif not s["practice"] and s["index"] == 1:
 		head = "Next part: %d timed trials.\n" % s["count"]
 	var kind := "Practice trial" if s["practice"] else "Trial"
-	return "%s%s %d of %d: %d bricks to place.\nPress A when ready" % [head, kind, s["index"], s["count"], steps]
+	return "%s%s · %s\n%d placements\nPress A when ready" % [head, kind, s["trial"]["pattern"], steps]
 
 
 ## A short hint that temporarily replaces the prompt (e.g. wrong hand).
@@ -84,6 +88,15 @@ func show_hint(t: String, seconds := 3.0) -> void:
 	_hint = t
 	_hint_t = seconds
 	prompt.set_text(_hint)
+
+
+func clear_hint() -> void:
+	_hint_t = 0.0
+	prompt.set_text(_prompt_text)
+
+
+func show_test_banner(visible_in_test: bool) -> void:
+	test_banner.set_text("TEST MODE  ·  X: scenarios" if visible_in_test else "")
 
 
 ## Sets the prompt unless a hint is showing.
@@ -99,11 +112,14 @@ func refresh() -> void:
 	var st := ""
 	var pr := ""
 	match study.state:
-		Study.State.READY, Study.State.STEP, Study.State.STEP_DONE:
-			var lines := [tech]
-			lines.append(("Practice %d of %d" if s["practice"] else "Trial %d of %d") % [s["index"], s["count"]])
+		Study.State.READY, Study.State.STEP, Study.State.STEP_DONE, Study.State.BUILD_DONE:
+			var lines := [tech, s["trial"]["pattern"]]
+			lines.append("Practice" if s["practice"] else "Trial %d of %d" % [s["index"], s["count"]])
 			if study.state != Study.State.READY:
 				lines.append("Step %d of %d" % [study.step_index + 1, study.steps().size()])
+				if not s["practice"]:
+					_shown_second = int(study.trial_clock)
+					lines.append("Time  %d:%02d" % [_shown_second / 60, _shown_second % 60])
 			st = "\n".join(lines)
 			if study.state == Study.State.READY:
 				pr = _ready_text()

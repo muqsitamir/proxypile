@@ -28,26 +28,33 @@ func build(p_source: Selectable) -> void:
 	source = p_source
 	name = "Proxy_" + source.object_id
 	for p in source.parts:
-		var mi := MeshInstance3D.new()
-		mi.mesh = p.mesh
-		mi.transform = p.transform
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m := (p.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-		m.next_pass = null
-		mi.material_override = m
-		_materials.append(m)
-		add_child(mi)
+		mirror_part(p)
 	halo = Halo.new()
 	add_child(halo)
 	halo.fit(source.halo_bounds())
 	arc = ProxyArc.new()
 	add_child(arc)
 	if source is House:
+		for part in (source as House).placed_parts:
+			mirror_part(part)
 		ghost = Ghost.new()
 		add_child(ghost)
 	set_opacity(1.0)
+
+
+func mirror_part(part: MeshInstance3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = part.mesh
+	mi.transform = part.transform
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := (part.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	material.albedo_color.a = PPConfig.PROXY_ALPHA * _opacity
+	material.next_pass = null
+	mi.material_override = material
+	_materials.append(material)
+	add_child(mi)
 
 
 ## Local point that is placed at the hold position: the baseplate's centre for the house

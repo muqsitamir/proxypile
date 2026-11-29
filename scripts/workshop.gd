@@ -1,7 +1,7 @@
 class_name Workshop
 extends Node3D
 ## Owns everything in the scene the participant works on:
-## the room, the house on the build table and the 12 bricks on the shelf.
+## the room, the baseplate on the build table and the 12 bricks on the shelf.
 
 const BRICK_SCENE := preload("res://scenes/brick.tscn")
 const SHELF_SEED := 20261125

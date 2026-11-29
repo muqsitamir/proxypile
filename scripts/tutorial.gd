@@ -1,12 +1,17 @@
 class_name Tutorial
 extends Node
 ## Guided tutorial before each proxy block: the same room with only 2 bricks on the shelf
-## and step-by-step prompts for select, create, manipulate and release. Not logged.
+## and step-by-step prompts for select, create, manipulate and release.
 ## Permanent mode adds parking, touch regrab and fly-to-hand.
 
 const BRICKS := ["B03", "B05"] # orange 1x4, purple 2x2: easy to tell apart
 ## 2 bricks x 2 placements: the first is fully guided, the rest are on the participant's own.
-const PLACEMENTS := [["B03", "T09"], ["B05", "W02"], ["B03", "R05"], ["B05", "T04"]]
+const PLACEMENTS := [
+	{"brick": "B03", "x": -2, "z": -1.5, "yaw": 90},
+	{"brick": "B05", "x": 1, "z": -1, "yaw": 0},
+	{"brick": "B03", "x": -3.5, "z": 1, "yaw": 0},
+	{"brick": "B05", "x": -2, "z": 2, "yaw": 0},
+]
 const BRICK_NAMES := {"B03": "orange", "B05": "purple"}
 
 var study: Study
@@ -46,6 +51,7 @@ func begin(tech: String) -> void:
 	round = 0
 	proxies.clear_all()
 	workshop.reset_bricks()
+	workshop.house.clear_assembly()
 	for b in workshop.bricks:
 		b.visible = BRICKS.has(b.object_id)
 	proxies.active = true
@@ -55,19 +61,19 @@ func begin(tech: String) -> void:
 func _setup_round() -> void:
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
-	var brick: Brick = workshop.bricks_by_id[PLACEMENTS[round][0]]
-	brick.reset_home()
+	var placement: Dictionary = PLACEMENTS[round]
+	var brick: Brick = workshop.bricks_by_id[placement["brick"]]
 	study.target = brick
-	study.slot_id = PLACEMENTS[round][1]
+	study.goal_local = House.goal_transform(placement)
 	study.in_zone = false
 	study._closest = Vector2(INF, INF)
 	workshop.house.set_task_halo(PPConfig.HALO_ANCHOR)
 	brick.set_task_halo(PPConfig.HALO_TARGET)
-	workshop.ghost.show_at(brick.shape, workshop.house.slot_by_id(study.slot_id)["xform"])
+	workshop.ghost.show_at(brick.shape, study.goal_local)
 
 
 func _process(delta: float) -> void:
-	if study.state != Study.State.TUTORIAL or study.paused:
+	if study.state != Study.State.TUTORIAL or study.is_suspended():
 		return
 	var t := study.target
 	if t != null and workshop.ghost.visible:
@@ -126,7 +132,7 @@ func _prompt(name: String) -> String:
 		"fly":
 			return "%s hand: point at the orange brick again and %s:\nits floating copy flies back to your hand." % [pr, grab]
 		"done":
-			return "Tutorial done: 4 of 4 bricks placed.\nPractice starts next: 3 practice trials (6, 6 and 18 steps).\nPress A to start."
+			return "Tutorial done.\nNext up: one practice build with 6 placements.\nPress A to continue."
 	return ""
 
 
@@ -164,6 +170,7 @@ func _advance() -> void:
 
 
 func _placed() -> void:
+	proxies.commit_placement(study.target, study.goal_local)
 	study.cue.hide_cue()
 	study._click.play()
 	for h in study.hands:
@@ -190,15 +197,18 @@ func on_proxy_event(event: String, object_id: String, hand: String, path: String
 				_advance()
 		"move", "release":
 			if event == "release" and object_id == study.target.object_id:
+				study.update_zone()
 				if study.in_zone:
 					_placed()
 					_advance()
 				elif name == "release":
 					stage = stages.find("move")
 		"place":
-			if event == "release" and object_id == study.target.object_id and study.in_zone:
-				_placed()
-				_advance()
+			if event == "release" and object_id == study.target.object_id:
+				study.update_zone()
+				if study.in_zone:
+					_placed()
+					_advance()
 		"fly":
 			if event == "fly_to_hand" and object_id == study.target.object_id:
 				_advance()

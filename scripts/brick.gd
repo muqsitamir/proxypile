@@ -12,7 +12,7 @@ extends Selectable
 		color_name = v
 		_rebuild()
 
-## Where the brick rests on the shelf; reset to this between steps and trials.
+## Where the supply brick rests on the shelf after a placement or a trial reset.
 var home_transform := Transform3D.IDENTITY
 var material: StandardMaterial3D
 var mesh_instance: MeshInstance3D

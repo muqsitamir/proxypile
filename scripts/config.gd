@@ -2,12 +2,13 @@ class_name PPConfig
 extends RefCounted
 ## All study constants live here so they can be changed in one place.
 
-const BUILD_VERSION := "0.2.0"
+const BUILD_VERSION := "0.3.0"
 
 # --- Acceptance zone (step ends when the brick proxy is released inside it) ---
 const ACCEPT_POS_MM := 20.0
 const ACCEPT_ANGLE_DEG := 20.0
 const NEXT_STEP_DELAY_S := 0.5
+const FINAL_BUILD_DELAY_S := 1.5
 ## Tolerances (mm and deg) the experimenter menu cycles through for piloting.
 const TOLERANCE_STEPS := [20.0, 30.0, 40.0]
 

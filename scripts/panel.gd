@@ -49,4 +49,5 @@ func place_in_front(head: Transform3D, dist: float, drop := 0.0) -> void:
 		fwd = Vector3.FORWARD
 	fwd = fwd.normalized()
 	var pos := head.origin + fwd * dist + Vector3(0, -drop, 0)
-	global_transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP), pos)
+	# Label3D and QuadMesh face +Z, so point that axis toward the viewer.
+	global_transform = Transform3D(Basis.looking_at(-fwd, Vector3.UP, true), pos)

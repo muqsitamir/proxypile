@@ -11,6 +11,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await process_frame
 	await process_frame
+	await _run_test_mode()
 	await _run()
 	print("SELFTEST %s (%d failures)" % ["PASSED" if failures == 0 else "FAILED", failures])
 	quit(1 if failures > 0 else 0)
@@ -20,6 +21,91 @@ func check(cond: bool, what: String) -> void:
 	if not cond:
 		failures += 1
 		print("  FAIL: " + what)
+
+
+func _run_test_mode() -> void:
+	var start: StartScreen = main.start_screen
+	var st: Study = main.study
+	var logger: SessionLogger = main.logger
+	var sessions := ProjectSettings.globalize_path("user://sessions")
+	var had_sessions := DirAccess.dir_exists_absolute(sessions)
+	var existing := DirAccess.get_directories_at(sessions) if had_sessions else PackedStringArray()
+	var left := XRControllerTracker.new()
+	left.name = &"left_hand"
+	left.hand = XRPositionalTracker.TRACKER_HAND_LEFT
+	var right := XRControllerTracker.new()
+	right.name = &"right_hand"
+	right.hand = XRPositionalTracker.TRACKER_HAND_RIGHT
+	XRServer.add_tracker(left)
+	XRServer.add_tracker(right)
+	await process_frame
+	await _move_stick(right, Vector2.RIGHT)
+	await _tap(right, &"ax_button")
+	check(st.test_mode and start.page == StartScreen.Page.SCENARIOS, "Test opens the scenario picker from launch")
+	check(not logger.enabled and logger.dir.is_empty(), "Test starts without opening a session logger")
+	var groups := st.plan.test_scenarios()
+	var reachable := []
+	for group in groups:
+		for option: Dictionary in group["options"]:
+			reachable.append(option["index"])
+	reachable.sort()
+	check(reachable == range(st.plan.segments.size() + 1), "picker covers every real segment and the completion screen")
+	var high := groups.find_custom(func(g): return g["title"] == "Permanent proxies · Timed High")
+	for i in high:
+		await _move_stick(right, Vector2.RIGHT)
+	await _move_stick(right, Vector2(0, -1)) # OpenXR down selects the second High trial.
+	await _tap(right, &"ax_button")
+	check(st.state == Study.State.READY and st.seg["cell"] == "P-High" and st.seg["index"] == 2,
+		"Test loads the selected Permanent High trial")
+	await _tap(right, &"ax_button")
+	check(st.state == Study.State.STEP and main.ui.status.label.text.contains("Time"), "timed Test uses the normal study UI")
+	var left_grip: XRController3D = main.get_node("XROrigin3D/LeftGrip")
+	var right_grip: XRController3D = main.get_node("XROrigin3D/RightGrip")
+	left_grip.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
+	await _place_current(main.workshop, main.proxies, st, right_grip)
+	check(main.workshop.house.placed_parts.size() == 1, "placements work in Test")
+	await _tap(left, &"ax_button")
+	var elapsed := st.trial_clock
+	await process_frame
+	check(start.active and st.trial_clock == elapsed, "X reopens the picker and freezes the trial")
+	await _tap(left, &"ax_button")
+	check(not start.active and main.workshop.house.placed_parts.size() == 1, "X resumes the same Test trial")
+	await _tap(left, &"ax_button")
+	var questionnaire := groups.find_custom(func(g): return g["title"] == "Questionnaire break")
+	for i in posmod(questionnaire - high, groups.size()):
+		await _move_stick(right, Vector2.RIGHT)
+	await _tap(right, &"ax_button")
+	check(st.state == Study.State.BREAK and main.ui.dimmer.visible, "picker jumps straight to a real questionnaire break")
+	check(main.workshop.house.placed_parts.is_empty() and main.proxies.proxies.is_empty(), "jump clears the previous trial scene")
+	await _tap(left, &"ax_button")
+	await _tap(right, &"by_button")
+	check(not st.test_mode and st.state == Study.State.IDLE and start.page == StartScreen.Page.LAUNCH,
+		"B returns from Test to the launch menu")
+	var has_sessions := DirAccess.dir_exists_absolute(sessions)
+	var remaining := DirAccess.get_directories_at(sessions) if has_sessions else PackedStringArray()
+	check(not logger.enabled and logger.dir.is_empty() and has_sessions == had_sessions and remaining == existing,
+		"Test creates no session files")
+	XRServer.remove_tracker(left)
+	XRServer.remove_tracker(right)
+	print("  unrecorded Test scenarios checked")
+
+
+func _move_stick(controller: XRControllerTracker, direction: Vector2) -> void:
+	controller.set_input(&"primary", direction)
+	await process_frame
+	await process_frame
+	controller.set_input(&"primary", Vector2.ZERO)
+	await process_frame
+	await process_frame
+
+
+func _tap(controller: XRControllerTracker, button: StringName) -> void:
+	controller.set_input(button, true)
+	await process_frame
+	await process_frame
+	controller.set_input(button, false)
+	await process_frame
+	await process_frame
 
 
 func _run() -> void:
@@ -88,13 +174,13 @@ func _run_more() -> void:
 	check(bp != null and pm.held["right"] == bp, "brick proxy created in right hand")
 	var ahead := bp.world_bounds_center() - rg.global_transform.origin
 	check(absf(ahead.length() - PPConfig.BRICK_HOLD_OFFSET) < 0.002 and ahead.z < 0.0, "brick proxy 6 cm ahead of the grip")
-	# Move the right hand so the brick proxy sits at slot W02 relative to the baseplate proxy.
-	var slot: Transform3D = w.house.slot_by_id("W02")["xform"]
+	# Move the right hand so the brick proxy sits at a goal relative to the baseplate proxy.
+	var slot := Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0.03, 0.06, -0.04))
 	var want_proxy := hp.global_transform * slot
 	rg.global_transform = want_proxy * bp.grab_offset.affine_inverse()
 	await process_frame
 	await process_frame
-	var goal := w.house.slot_world("W02")
+	var goal := w.house.global_transform * slot
 	check(brick.global_position.distance_to(goal.origin) < 0.001, "brick follows proxy to slot (%.4f m)" % brick.global_position.distance_to(goal.origin))
 	check(brick.global_transform.basis.get_scale().is_equal_approx(Vector3.ONE), "real brick keeps scale 1")
 	var ang := rad_to_deg(brick.global_transform.basis.get_rotation_quaternion().angle_to(goal.basis.get_rotation_quaternion()))
@@ -215,16 +301,18 @@ func _run_more4() -> void:
 	var rg: XRController3D = main.get_node("XROrigin3D/RightGrip")
 	var rows: Array = []
 	st.step_finished.connect(func(r): rows.append(r))
-	main.start_session(1, "right")
+	await _enter_name()
 	check(st.plan.group == "A", "P01 is group A")
 	check(st.state == Study.State.TUTORIAL, "session starts with the tutorial")
 	await _do_tutorial(w, pm, st, lg, rg)
-	check(st.state == Study.State.READY and st.seg["practice"], "tutorial leads to the first practice trial")
+	check(st.state == Study.State.READY and st.seg["practice"], "tutorial leads to practice")
+	check(w.house.placed_parts.is_empty(), "practice starts with an empty plate")
 	for b in w.bricks:
 		check(b.visible, "%s visible after tutorial" % b.object_id)
 	check(st.seg["technique"] == "T" and pm.mode == "T", "group A starts with temporary proxies")
 	st.confirm()
 	check(st.state == Study.State.STEP and st.step_index == 0, "A starts step 1")
+	check(not main.ui.status.label.text.contains("Time"), "practice has no timer")
 	var n: int = st.steps().size()
 	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
 	for i in n:
@@ -240,8 +328,9 @@ func _run_more4() -> void:
 			_hover_and_grab(pm, "left", w.house)
 		_hover_and_grab(pm, "right", target)
 		var hp := pm.house_proxy()
+		check(hp._materials.size() == i + 1, "baseplate copy starts the step with previous placements")
 		var bp := pm.held_proxy("right")
-		var slot: Transform3D = w.house.slot_by_id(st.slot_id)["xform"]
+		var slot := st.goal_local
 		if i == 1:
 			# Release far from the goal: the step must not end.
 			pm._on_grab_ended("right")
@@ -257,7 +346,19 @@ func _run_more4() -> void:
 		await process_frame
 		check(st.in_zone, "step %d in zone" % (i + 1))
 		pm._on_grab_ended("right")
+		check(w.house.placed_parts.size() == i + 1, "placement %d stays attached to the plate" % (i + 1))
+		check(w.house.placed_parts.back().transform.is_equal_approx(slot), "placement snaps to its exact slot")
+		check(hp._materials.size() == i + 2, "current baseplate proxy mirrors all placements")
+		check(target.global_transform.is_equal_approx(target.home_transform), "placed supply brick returns to shelf")
+		if i == 0:
+			pm._on_grab_ended("left") # next step recreates an anchor with the placement already on it
 		await _wait(0.65)
+	var end_time := st.trial_clock
+	check(st.state == Study.State.BUILD_DONE and w.house.placed_parts.size() == n, "finished build stays visible")
+	await _wait(0.2)
+	check(st.trial_clock == end_time, "trial clock freezes on the final release")
+	await _wait(PPConfig.FINAL_BUILD_DELAY_S)
+	check(end_time > 0.0 and st.trial_clock == 0.0, "new trial resets the elapsed time")
 	check(rows.size() == n, "%d step rows (got %d)" % [n, rows.size()])
 	if rows.size() == n:
 		check(rows[0]["wrong_grabs"] == 1, "wrong grab counted in step 1")
@@ -279,17 +380,49 @@ func _run_more4() -> void:
 		for r in rows:
 			check(absf(r["distance_mm"] - 3.0) < 0.2 and absf(r["angle_deg"] - 4.0) < 0.2,
 				"errors %.2f mm %.2f deg" % [r["distance_mm"], r["angle_deg"]])
-	check(st.state == Study.State.READY and st.seg["index"] == 2, "next practice trial is ready")
+	check(st.state == Study.State.READY and not st.seg["practice"], "one practice trial leads to timed trials")
 	check(pm.proxies.is_empty(), "proxies cleared at trial end")
+	check(w.house.placed_parts.is_empty(), "next trial starts with an empty plate")
 	# Symmetry: a 2x4 rotated 180 deg about its up axis has 0 angle error.
 	var b: Brick = w.bricks_by_id["B01"]
-	var goal := w.house.slot_world("T01")
+	var goal := w.house.global_transform
 	b.global_transform = goal * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	check(Study.pose_errors(b, goal).y < 0.01, "180 deg yaw symmetry")
 	b.reset_home()
 	print("  step runner checked")
 	if has_method("_run_more5"):
 		await call("_run_more5")
+
+
+func _enter_name() -> void:
+	var start: StartScreen = main.start_screen
+	var controller := XRControllerTracker.new()
+	controller.name = &"right_hand"
+	controller.hand = XRPositionalTracker.TRACKER_HAND_RIGHT
+	XRServer.add_tracker(controller)
+	await process_frame
+	await _tap(controller, &"ax_button")
+	check(start.active and start.page == StartScreen.Page.PARTICIPANT, "A opens Participant setup from launch")
+	await _tap(controller, &"ax_button")
+	check(start.active and start.page == StartScreen.Page.NAME, "A opens name entry before the session")
+	await _tap(controller, &"ax_button")
+	check(start.participant_name == "A", "controller A selects a letter")
+	# Left from the first column wraps to the last, and up wraps to Done.
+	await _move_stick(controller, Vector2.LEFT)
+	await _move_stick(controller, Vector2(0, 1))
+	await _tap(controller, &"ax_button")
+	check(start.active and start.page == StartScreen.Page.PARTICIPANT, "Done returns to participant setup")
+	await _tap(controller, &"ax_button")
+	check(not start.active, "A starts the named session")
+	var initial := _read_results()
+	check(initial.get("trials") == [] and initial.get("in_progress") == null, "new session writes an empty checkpoint")
+	XRServer.remove_tracker(controller)
+
+
+func _read_results() -> Dictionary:
+	var path: String = main.logger.dir.path_join(SessionLogger.RESULTS_FILE)
+	var result = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return result if result is Dictionary else {}
 
 
 func _run_more5() -> void:
@@ -314,6 +447,20 @@ func _run_more5() -> void:
 	check(poses[poses.size() - 1].contains("head") or poses[poses.size() - 1].contains("hand") or poses[poses.size() - 1].contains("proxy"), "pose rows name objects")
 	var js: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(d.path_join("session.json")))
 	check(js["participant"] == "P01" and js["group"] == "A" and js["handedness"] == "right", "session.json fields")
+	check(js["participant_name"] == "A" and d.get_file().begins_with("A_P01_"), "name appears in metadata and folder")
+	var results := _read_results()
+	check(results.get("schema_version") == 1 and results.get("session", {}).get("participant_name") == "A",
+		"results JSON identifies the named participant and the schema")
+	var trials: Array = results.get("trials", [])
+	check(trials.size() == 1 and results.get("in_progress") == null, "completed practice trial is already checkpointed")
+	if trials.size() == 1:
+		var trial: Dictionary = trials[0]
+		check(trial["completed"] and trial["started"] and trial["practice"] and trial["attempt"] == 1,
+			"practice is a completed first attempt")
+		check(trial["elapsed_s"] > 0 and trial["steps"].size() == trial["planned_steps"] and trial["planned_steps"] == 6,
+			"checkpoint includes elapsed time and all six steps")
+		check(trial["steps"][0]["step_time_s"] > 0 and trial["steps"][0]["input_mode"] == "controllers",
+			"checkpoint includes numeric step metrics and mode")
 	check(FileAccess.file_exists(d.path_join("tutorial.csv")), "tutorial diagnostics written")
 	print("  logging checked: " + d)
 	if has_method("_run_more6"):
@@ -323,17 +470,6 @@ func _run_more5() -> void:
 func _run_more6() -> void:
 	# Menu actions through main.
 	var st: Study = main.study
-	main.menu.is_open = true
-	main._update_proxy_activity()
-	check(not main.proxies.active, "menu open blocks grabbing")
-	main.menu.close()
-	main._on_menu("pause")
-	check(st.paused and not main.proxies.active, "pause stops the study")
-	var t0: float = st.trial_clock
-	await _wait(0.2)
-	check(st.trial_clock == t0, "trial clock stops while paused")
-	main._on_menu("pause")
-	check(not st.paused, "resume")
 	main._on_menu("input")
 	check(main.left_input.mode == HandInput.Mode.HANDS, "menu switches to hands")
 	main._on_menu("input")
@@ -346,22 +482,89 @@ func _run_more6() -> void:
 	lgc.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
 	if st.state == Study.State.READY:
 		st.confirm()
-	check(st.state == Study.State.STEP and st.attempt == 1, "practice trial 2 runs as attempt 1")
+	check(st.state == Study.State.STEP and st.attempt == 1, "first timed trial runs as attempt 1")
+	check(main.ui.status.label.text.contains("Time  0:00"), "timed trial starts with a visible timer")
 	await _place_current(main.workshop, main.proxies, st, rg)
 	await _wait(0.65)
 	check(st.step_index == 1, "one step done before the restart")
+	await _wait(0.45)
+	check(main.ui.status.label.text.contains("Time  0:01"), "timer advances across steps")
+	main.logger.notification(NOTIFICATION_APPLICATION_PAUSED)
+	var paused_results := _read_results()
+	var running = paused_results.get("in_progress")
+	check(paused_results.get("trials", []).size() == 1 and running is Dictionary and not running["completed"]
+		and running["steps"].size() == 1, "app pause saves the active step separately from prior trials")
+	await _use_experimenter_menu(st)
 	var seg_before: int = st.seg_index
 	main._on_menu("restart")
 	check(st.attempt == 2 and st.seg_index == seg_before, "restart keeps the trial and counts attempt 2")
+	check(main.workshop.house.placed_parts.is_empty() and st.trial_clock == 0.0, "restart clears the build and time")
 	var lines := FileAccess.get_file_as_string(main.logger.dir.path_join("steps.csv")).strip_edges().split("\n")
 	var last := lines[lines.size() - 1].split(",")
 	check(last[last.size() - 1] == "0" and last[24] == "1", "abandoned attempt row: attempt 1, trial_completed 0")
+	var restarted_results := _read_results()
+	var saved: Array = restarted_results.get("trials", [])
+	check(saved.size() == 2 and saved[0] == paused_results["trials"][0] and not saved[1]["completed"]
+		and saved[1]["attempt"] == 1 and saved[1]["steps"].size() == 1 and restarted_results.get("in_progress") == null,
+		"restart checkpoints the incomplete attempt and preserves the prior completed trial")
 	main.proxies._on_grab_ended("left")
 	var idx: int = st.seg_index
 	main._on_menu("skip")
 	check(st.seg_index == idx + 1, "skip moves to the next segment")
+	saved = _read_results().get("trials", [])
+	check(saved.size() == 3 and not saved[2]["completed"] and not saved[2]["started"]
+		and saved[2]["trial_id"] == saved[1]["trial_id"] and saved[2]["attempt"] == 2 and saved[2]["steps"].is_empty(),
+		"skipping before Ready records an unstarted second attempt without losing older results")
 	print("  experimenter menu checked")
 	await _run_zone()
+
+
+func _use_experimenter_menu(st: Study) -> void:
+	var left := XRControllerTracker.new()
+	left.name = &"left_hand"
+	left.hand = XRPositionalTracker.TRACKER_HAND_LEFT
+	var right := XRControllerTracker.new()
+	right.name = &"right_hand"
+	right.hand = XRPositionalTracker.TRACKER_HAND_RIGHT
+	XRServer.add_tracker(left)
+	XRServer.add_tracker(right)
+	await process_frame
+	left.set_input(&"primary_click", true)
+	right.set_input(&"primary_click", true)
+	await _wait(PPConfig.MENU_HOLD_S + 0.15)
+	left.set_input(&"primary_click", false)
+	right.set_input(&"primary_click", false)
+	var menu: ExperimenterMenu = main.menu
+	check(menu.is_open and not main.proxies.active, "both sticks open menu and block grabbing")
+	var to_head: Vector3 = main.camera.global_position - menu.global_position
+	check(menu.global_basis.z.dot(to_head) > 0.0 and menu.global_basis.y.dot(Vector3.UP) > 0.99,
+		"open menu faces the headset and is upright")
+	var frozen := st.trial_clock
+	right.set_input(&"primary", Vector2(0, -1))
+	await process_frame
+	await process_frame
+	check(menu.index == 1, "thumbstick down selects the next item")
+	right.set_input(&"primary", Vector2(0, 1))
+	await process_frame
+	await process_frame
+	check(menu.index == 0, "thumbstick up returns to Pause")
+	right.set_input(&"primary", Vector2.ZERO)
+	right.set_input(&"ax_button", true)
+	await process_frame
+	await process_frame
+	check(st.paused and st.trial_clock == frozen, "A selects Pause and menu time is excluded")
+	right.set_input(&"ax_button", false)
+	await process_frame
+	right.set_input(&"ax_button", true)
+	await process_frame
+	await process_frame
+	check(not st.paused, "A selects Resume")
+	right.set_input(&"by_button", true)
+	await process_frame
+	await process_frame
+	check(not menu.is_open and main.proxies.active, "B closes the menu and re-enables grabbing")
+	XRServer.remove_tracker(left)
+	XRServer.remove_tracker(right)
 
 
 ## Places the current target brick 3 mm / 4 deg off its slot via the proxies and releases it.
@@ -375,7 +578,7 @@ func _place_current(w: Workshop, pm: ProxyManager, st: Study, rg: XRController3D
 	var bp := pm.held_proxy("right")
 	if bp.state == Proxy.State.FLYING:
 		await _wait(0.3) # a parked copy flying back to the hand
-	var slot: Transform3D = w.house.slot_by_id(st.slot_id)["xform"]
+	var slot := st.goal_local
 	var off := Transform3D(Basis(Vector3.UP, deg_to_rad(4.0)), Vector3(0.003, 0, 0))
 	rg.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
 	await process_frame
@@ -407,20 +610,22 @@ func _do_tutorial(w: Workshop, pm: ProxyManager, st: Study, lg: XRController3D, 
 func _run_zone() -> void:
 	var w: Workshop = main.workshop
 	var st: Study = main.study
+	var goals := [w.house.global_transform,
+		w.house.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0.01, 0.02, -0.03)),
+		w.house.global_transform * Transform3D(Basis(Vector3.FORWARD, PI / 4), Vector3(-0.08, 0.1, 0.03))]
 	# Symmetric equivalents about the brick's own up axis read as 0 deg (raw keeps the turn).
 	for id in ["B04", "B03", "B05", "B06", "B01"]: # 1x2, 1x4, 2x2, 2x3, 2x4
 		var b: Brick = w.bricks_by_id[id]
-		for slot in w.house.slots:
-			var goal := w.house.slot_world(slot["id"])
+		for goal: Transform3D in goals:
 			var turns := [0.0, 90.0, 180.0, 270.0] if b.shape == "2x2" else [0.0, 180.0]
 			for deg in turns:
 				b.global_transform = goal * Transform3D(Basis(Vector3.UP, deg_to_rad(deg)), Vector3.ZERO)
 				var e := Study.pose_errors(b, goal)
-				check(e.y < 0.1 and e.x < 0.01, "%s %s turned %d: %.2f deg" % [id, slot["id"], deg, e.y])
+				check(e.y < 0.1 and e.x < 0.01, "%s turned %d: %.2f deg" % [id, deg, e.y])
 				check(absf(e.z - deg if deg <= 180.0 else e.z - (360.0 - deg)) < 0.1, "raw angle keeps the turn")
 		# A 90 deg turn is NOT equivalent for a 2x4.
 		if b.shape == "2x4":
-			var goal := w.house.slot_world("R03")
+			var goal: Transform3D = goals[2]
 			b.global_transform = goal * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO)
 			check(Study.pose_errors(b, goal).y > 89.0, "2x4 turned 90 deg is 90 deg off")
 		b.reset_home()
@@ -431,8 +636,7 @@ func _run_zone() -> void:
 	var misses := 0
 	for i in 200:
 		var b: Brick = w.bricks[rng.randi_range(0, w.bricks.size() - 1)]
-		var slot: Dictionary = w.house.slots[rng.randi_range(0, w.house.slots.size() - 1)]
-		var goal := w.house.slot_world(slot["id"])
+		var goal: Transform3D = goals[rng.randi_range(0, goals.size() - 1)]
 		var sym := b.yaw_symmetry()
 		var turn := Basis(Vector3.UP, TAU * rng.randi_range(0, sym - 1) / sym)
 		var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
@@ -483,20 +687,37 @@ func _run_tutorial_p() -> void:
 	tut.begin("P")
 	lg.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.2, 1.0, -0.35))
 	_hover_and_grab(pm, "left", w.house)
+	lg.global_basis = Basis(Vector3.RIGHT, 0.45)
+	await process_frame
+	await process_frame
 	pm._on_grab_ended("left")
 	check(tut.stages[tut.stage] == "touch_anchor", "P tutorial: parked baseplate (%s)" % tut.stages[tut.stage])
 	var hp := pm.house_proxy()
+	var parked_anchor := hp.global_transform
 	lg.global_transform = Transform3D(Basis.IDENTITY, hp.global_transform * hp.hold_anchor() + Vector3(0, 0.02, 0))
 	(pm.rays["left"] as RayPointer)._set_hover(null)
 	pm._on_grab_started("left")
 	check(tut.stages[tut.stage] == "brick", "P tutorial: touch regrab (%s)" % tut.stages[tut.stage])
-	check(hp.global_transform.basis.y.normalized().dot(Vector3.UP) > 0.999, "regrabbed baseplate is level")
+	check(hp.global_transform.is_equal_approx(parked_anchor), "touch regrab preserves the parked baseplate tilt and position")
+	var first_brick := st.target
 	_hover_and_grab(pm, "right", st.target)
 	await _place_current(w, pm, st, rg)
+	var parked_brick := pm.proxy_for(first_brick)
+	rg.global_position = parked_brick.world_bounds_center()
+	_hover_and_grab(pm, "right", parked_brick)
+	rg.global_position += Vector3(0.4, 0.2, 0.0)
+	await process_frame
+	await process_frame
+	pm._on_grab_ended("right")
+	var spread_pose := parked_brick.global_transform
 	await _wait(3.3) # park note
 	check(tut.stages[tut.stage] == "place" and tut.round == 1, "P tutorial: placement 2 (%s, %d)" % [tut.stages[tut.stage], tut.round])
 	await _place_current(w, pm, st, rg)
 	await _wait(0.3)
+	check(parked_brick.global_transform.is_equal_approx(spread_pose) and pm.proxy_for(first_brick) == parked_brick,
+		"a proxy moved out of the way keeps its pose across later placements")
+	check(w.house.placed_parts.size() == 2 and hp._materials.size() == 3,
+		"attached bricks built up independently of the parked copies")
 	check(tut.stages[tut.stage] == "fly" and tut.round == 2, "P tutorial: fly stage for placement 3 (%s, %d)" % [tut.stages[tut.stage], tut.round])
 	rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
 	_hover_and_grab(pm, "right", st.target)

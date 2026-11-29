@@ -14,13 +14,15 @@ signal trial_finished(seg: Dictionary, completed: bool)
 signal state_changed
 signal wrong_hand_hint(text: String)
 
-enum State { IDLE, TUTORIAL, READY, STEP, STEP_DONE, BREAK, END }
+enum State { IDLE, TUTORIAL, READY, STEP, STEP_DONE, BUILD_DONE, BREAK, END }
 
 var workshop: Workshop
 var proxies: ProxyManager
 var hands := {}
 var state := State.IDLE
 var paused := false
+var menu_open := false
+var test_mode := false
 
 var plan := SessionPlan.new()
 var trials := {}
@@ -29,6 +31,7 @@ var seg: Dictionary = {}
 var step_index := -1 # 0-based within the trial
 var target: Brick
 var slot_id := ""
+var goal_local := Transform3D.IDENTITY
 var in_zone := false
 ## x = distance mm, y = angle deg (smallest over the brick's yaw symmetries), z = raw angle deg.
 var last_errors := Vector3.ZERO
@@ -76,8 +79,32 @@ func start_session(participant: int) -> void:
 	_next_segment()
 
 
+func clear_test_scenario() -> void:
+	paused = false
+	_restarting = false
+	_tracking_ok = true
+	session_clock = 0.0
+	trial_clock = 0.0
+	step_index = -1
+	seg_index = -1
+	seg = {}
+	proxies.active = false
+	_set_state(State.IDLE)
+	_reset_scene()
+
+
+func load_test_scenario(index: int) -> void:
+	clear_test_scenario()
+	seg_index = index - 1
+	_next_segment()
+
+
 func current_technique() -> String:
 	return seg.get("technique", "")
+
+
+func is_suspended() -> bool:
+	return paused or menu_open
 
 
 # ------------------------------------------------------------------ segments
@@ -119,7 +146,7 @@ func _prepare_trial() -> void:
 
 
 func confirm() -> void:
-	if paused:
+	if is_suspended():
 		return
 	match state:
 		State.TUTORIAL:
@@ -140,10 +167,12 @@ func confirm() -> void:
 func _reset_scene() -> void:
 	proxies.clear_all()
 	workshop.reset_bricks()
+	workshop.house.clear_assembly()
 	workshop.ghost.hide_ghost()
 	cue.hide_cue()
 	workshop.house.set_task_halo(Color(0, 0, 0, 0))
 	for b in workshop.bricks:
+		b.visible = true
 		b.set_task_halo(Color(0, 0, 0, 0))
 	target = null
 	in_zone = false
@@ -158,14 +187,14 @@ func steps() -> Array:
 func _begin_step(i: int) -> void:
 	step_index = i
 	var st: Dictionary = steps()[i]
-	workshop.reset_bricks()
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
 	target = workshop.bricks_by_id[st["brick"]]
 	slot_id = st["slot"]
+	goal_local = House.goal_transform(st)
 	workshop.house.set_task_halo(PPConfig.HALO_ANCHOR)
 	target.set_task_halo(PPConfig.HALO_TARGET)
-	workshop.ghost.show_at(target.shape, workshop.house.slot_by_id(slot_id)["xform"])
+	workshop.ghost.show_at(target.shape, goal_local)
 	in_zone = false
 	_closest = Vector2(INF, INF)
 	var use := 1
@@ -186,21 +215,22 @@ func _begin_step(i: int) -> void:
 
 func _process(delta: float) -> void:
 	session_clock += delta
-	if paused:
+	if is_suspended():
 		return
-	if state in [State.STEP, State.STEP_DONE, State.READY]:
-		trial_clock += delta if state != State.READY else 0.0
+	if state in [State.STEP, State.STEP_DONE]:
+		trial_clock += delta
 	if state == State.STEP:
 		update_zone()
 		_check_selection_done()
 		_track_step_quality(delta)
-	elif state == State.STEP_DONE:
+	elif state in [State.STEP_DONE, State.BUILD_DONE]:
 		_done_timer -= delta
 		if _done_timer <= 0.0:
-			if step_index + 1 < steps().size():
+			if state == State.STEP_DONE:
 				_begin_step(step_index + 1)
 			else:
-				_end_trial(true)
+				_reset_scene()
+				_next_segment()
 
 
 ## Errors of a brick against a goal pose: x = position error (mm), y = angle error (deg)
@@ -234,7 +264,7 @@ func cycle_tolerance() -> void:
 
 ## Updates last_errors / in_zone for the current target and recolours its halo.
 func update_zone() -> void:
-	last_errors = pose_errors(target, workshop.house.slot_world(slot_id))
+	last_errors = pose_errors(target, workshop.house.global_transform * goal_local)
 	var z := is_in_zone(last_errors)
 	if z != in_zone:
 		in_zone = z
@@ -289,6 +319,8 @@ func _proxy_halo(p: Proxy) -> Color:
 
 
 func _on_proxy_event(event: String, object_id: String, hand: String, path: String) -> void:
+	if is_suspended():
+		return
 	if event == "wrong_hand":
 		var right_hand := "LEFT" if hand == "right" else "RIGHT"
 		var what := "baseplate" if object_id == "baseplate" else "bricks"
@@ -360,20 +392,22 @@ func _finish_step() -> void:
 	for h in hands:
 		(hands[h] as HandInput).haptic(0.8, 0.12)
 	_log("step_done", target.object_id, proxies.preferred_hand, "")
-	print("ProxyPile: step %d done in %.2f s (%.1f mm, %.1f deg, raw %.1f deg)" % [step_index + 1, step_time, last_errors.x, last_errors.y, last_errors.z])
+	if not test_mode:
+		print("ProxyPile: step %d done in %.2f s (%.1f mm, %.1f deg, raw %.1f deg)" % [step_index + 1, step_time, last_errors.x, last_errors.y, last_errors.z])
 	step_finished.emit(row)
+	proxies.commit_placement(target, goal_local)
 	target.set_task_halo(Color(0, 0, 0, 0))
 	workshop.ghost.hide_ghost()
 	cue.hide_cue()
-	_done_timer = PPConfig.NEXT_STEP_DELAY_S
-	_set_state(State.STEP_DONE)
-
-
-func _end_trial(completed: bool) -> void:
-	_log("trial_end" if completed else "trial_abort", "", "", "")
-	_reset_scene()
-	trial_finished.emit(seg, completed)
-	_next_segment()
+	if step_index + 1 < steps().size():
+		_done_timer = PPConfig.NEXT_STEP_DELAY_S
+		_set_state(State.STEP_DONE)
+	else:
+		_done_timer = PPConfig.FINAL_BUILD_DELAY_S
+		proxies.active = false
+		_set_state(State.BUILD_DONE)
+		_log("trial_end", "", "", "")
+		trial_finished.emit(seg, true)
 
 
 # ------------------------------------------------------------------ experimenter controls
@@ -385,7 +419,7 @@ func set_paused(p: bool) -> void:
 
 
 func restart_trial() -> void:
-	if seg.get("type", "") != "trial":
+	if seg.get("type", "") != "trial" or state == State.BUILD_DONE:
 		return
 	_log("trial_restart", "", "", "")
 	trial_finished.emit(seg, false)
@@ -395,10 +429,13 @@ func restart_trial() -> void:
 
 
 func skip_trial() -> void:
-	if seg.get("type", "") != "trial":
+	if seg.get("type", "") != "trial" or state == State.BUILD_DONE:
 		return
 	_log("trial_skip", "", "", "")
-	_end_trial(false)
+	_log("trial_abort", "", "", "")
+	_reset_scene()
+	trial_finished.emit(seg, false)
+	_next_segment()
 
 
 # ------------------------------------------------------------------ helpers

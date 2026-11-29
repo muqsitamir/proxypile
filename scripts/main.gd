@@ -16,6 +16,8 @@ var ui: StudyUI
 var logger: SessionLogger
 var start_screen: StartScreen
 var menu: ExperimenterMenu
+var _test_has_scenario := false
+var _test_x_down := false
 
 @onready var origin: XROrigin3D = $XROrigin3D
 @onready var camera: XRCamera3D = $XROrigin3D/XRCamera3D
@@ -75,7 +77,6 @@ func _ready() -> void:
 	logger.name = "SessionLogger"
 	add_child(logger)
 	logger.setup(study, proxies, camera, left_input, right_input)
-	logger.probe()
 	tutorial.diag.connect(logger.on_tutorial_diag)
 	study.wrong_hand_hint.connect(func(t: String): ui.show_hint(t, 3.0))
 	display.changed.connect(func(_pt): _sync_log_modes())
@@ -83,21 +84,61 @@ func _ready() -> void:
 	start_screen.name = "StartScreen"
 	add_child(start_screen)
 	start_screen.started.connect(start_session)
+	start_screen.test_requested.connect(_start_test)
+	start_screen.scenario_selected.connect(_load_test_scenario)
+	start_screen.test_exited.connect(_exit_test)
 	menu = ExperimenterMenu.new()
 	menu.name = "ExperimenterMenu"
 	add_child(menu)
 	menu.chosen.connect(_on_menu)
-	left_input.confirmed.connect(_on_confirm)
-	right_input.confirmed.connect(_on_confirm)
+	left_input.confirmed.connect(_on_confirm.bind(false))
+	right_input.confirmed.connect(_on_confirm.bind(true))
 	proxies.active = false
 
 
-func start_session(participant: int, handedness: String) -> void:
+func start_session(participant: int, handedness: String, participant_name: String) -> void:
+	_sync_log_modes()
+	if logger.begin(participant, PPConfig.group_for(participant), handedness, participant_name).is_empty():
+		start_screen.show_error("Could not save session. Check app storage and try again.")
+		return
+	start_screen.dismiss()
 	recenter()
 	proxies.set_preferred_hand(handedness)
-	_sync_log_modes()
-	logger.begin(participant, PPConfig.group_for(participant), handedness)
 	study.start_session(participant)
+
+
+func _start_test() -> void:
+	study.test_mode = true
+	_test_has_scenario = false
+	# Use a fixed participant plan so the picker has the same scenarios on each run.
+	study.plan.build(1, study.trials)
+	start_screen.choose_test_scenario(study.plan.test_scenarios())
+	start_screen.place_in_front(camera.global_transform, 1.35, 0.08)
+	_update_proxy_activity()
+
+
+func _load_test_scenario(index: int) -> void:
+	if not _test_has_scenario:
+		recenter()
+		proxies.set_preferred_hand(start_screen.handedness)
+	_test_has_scenario = true
+	start_screen.dismiss()
+	ui.clear_hint()
+	study.load_test_scenario(index)
+	_update_proxy_activity()
+
+
+func _exit_test() -> void:
+	study.test_mode = false
+	_test_has_scenario = false
+	ui.clear_hint()
+	study.clear_test_scenario()
+	study.tolerance = PPConfig.ACCEPT_POS_MM
+	set_input_mode(HandInput.Mode.CONTROLLERS)
+	if display.passthrough:
+		display.set_passthrough(false)
+	start_screen.show_launch()
+	_update_proxy_activity()
 
 
 func _sync_log_modes() -> void:
@@ -106,20 +147,31 @@ func _sync_log_modes() -> void:
 
 
 func _process(delta: float) -> void:
-	start_screen.handle(left_input, right_input, delta)
 	var was_open := menu.is_open
 	menu.handle(left_input, right_input, camera.global_transform, delta)
 	if menu.is_open != was_open:
 		_menu_labels()
 		_update_proxy_activity()
+	var x := left_input.button("ax_button")
+	if study.test_mode and x and not _test_x_down and not was_open and not menu.is_open and _test_has_scenario:
+		if start_screen.active:
+			start_screen.dismiss()
+		else:
+			start_screen.show_test_picker(true)
+			start_screen.place_in_front(camera.global_transform, 1.35, 0.08)
+		_update_proxy_activity()
+	_test_x_down = x
+	start_screen.handle(left_input, right_input, delta, not was_open and not menu.is_open)
 
 
 ## A (or the left-hand pinch hold) goes to whichever screen is in front.
-func _on_confirm() -> void:
+func _on_confirm(controller := true) -> void:
 	if menu.is_open:
-		menu.confirm()
+		if controller:
+			menu.confirm()
 	elif start_screen.active:
-		start_screen.confirm()
+		if controller:
+			start_screen.confirm()
 	else:
 		study.confirm()
 		_update_proxy_activity()
@@ -159,7 +211,10 @@ func _menu_labels() -> void:
 
 ## Proxies can be grabbed only during a step, not paused, with the menu closed.
 func _update_proxy_activity() -> void:
-	proxies.active = not menu.is_open and not study.paused \
+	study.menu_open = menu.is_open or (study.test_mode and start_screen.active)
+	start_screen.set_process_unhandled_key_input(not menu.is_open)
+	ui.show_test_banner(study.test_mode and not start_screen.active)
+	proxies.active = not study.is_suspended() \
 		and (study.state == Study.State.STEP or study.state == Study.State.STEP_DONE \
 		or study.state == Study.State.TUTORIAL)
 
@@ -210,8 +265,9 @@ func _on_pose_recentered() -> void:
 
 ## Desktop-only hook for tools/shot.gd. Not used in the study.
 func debug_setup(what: String) -> void:
-	if what == "tutorial" or what == "tutorial_hold":
-		start_screen.confirm()
+	if what in ["tutorial", "tutorial_hold", "ready", "step", "break", "menu"]:
+		start_screen.dismiss()
+		study.start_session(1)
 	if what == "tutorial_hold":
 		$XROrigin3D/LeftGrip.global_transform = Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.17, 0.95, -0.42))
 		$XROrigin3D/RightGrip.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.12, 1.0, -0.38))
@@ -221,12 +277,11 @@ func debug_setup(what: String) -> void:
 		proxies._on_grab_started("right")
 		var hp: Proxy = proxies.house_proxy()
 		var bp: Proxy = proxies.held_proxy("right")
-		var slot: Transform3D = workshop.house.slot_by_id(study.slot_id)["xform"]
 		var off := Transform3D(Basis(Vector3.UP, deg_to_rad(25.0)), Vector3(0.03, 0.01, 0.0))
-		$XROrigin3D/RightGrip.global_transform = hp.global_transform * slot * off * bp.grab_offset.affine_inverse()
+		$XROrigin3D/RightGrip.global_transform = hp.global_transform * study.goal_local * off * bp.grab_offset.affine_inverse()
 	if what == "ready" or what == "step" or what == "break" or what == "menu":
-		start_screen.confirm()
-		if what != "ready":
+		study.tutorial_done()
+		if what in ["step", "menu"]:
 			study.confirm()
 		if what == "break":
 			study.seg = {"type": "break", "technique": "T"}
@@ -234,6 +289,8 @@ func debug_setup(what: String) -> void:
 		if what == "menu":
 			_menu_labels()
 			menu.open(camera.global_transform)
+			_update_proxy_activity()
+	var preview_goal := House.goal_transform({"x": 1, "z": 3, "yaw": 90})
 	if what == "halos":
 		var w := workshop
 		w.house.set_task_halo(PPConfig.HALO_ANCHOR)
@@ -241,15 +298,15 @@ func debug_setup(what: String) -> void:
 		w.bricks_by_id["B06"].set_hovered(true)
 		w.bricks_by_id["B08"].set_task_halo(PPConfig.HALO_IN_ZONE)
 		w.bricks_by_id["B01"].set_task_halo(PPConfig.HALO_PARKED)
-		w.ghost.show_at("2x2", w.house.slot_by_id("W02")["xform"])
+		w.ghost.show_at("2x2", preview_goal)
 		var b: Brick = w.bricks_by_id["B05"]
-		b.global_transform = w.house.slot_world("W02").translated_local(Vector3(0.015, 0.0, 0.01))
+		b.global_transform = (w.house.global_transform * preview_goal).translated_local(Vector3(0.015, 0.0, 0.01))
 	if what == "proxies":
 		var w := workshop
 		w.house.set_task_halo(PPConfig.HALO_ANCHOR)
 		var b: Brick = w.bricks_by_id["B05"]
 		b.set_task_halo(PPConfig.HALO_TARGET)
-		w.ghost.show_at("2x2", w.house.slot_by_id("W02")["xform"])
+		w.ghost.show_at("2x2", preview_goal)
 		$XROrigin3D/LeftGrip.global_transform = Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.17, 0.95, -0.42))
 		$XROrigin3D/RightGrip.global_transform = Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0.12, 1.0, -0.38))
 		proxies.rays["left"]._set_hover(w.house)
@@ -259,12 +316,5 @@ func debug_setup(what: String) -> void:
 		proxies.held["right"].set_halo(PPConfig.HALO_TARGET)
 		proxies.held["left"].set_halo(PPConfig.HALO_ANCHOR)
 	if what == "slots":
-		var shapes := ["2x4", "1x2", "2x2", "1x4", "2x3"]
-		var i := 0
-		for s in workshop.house.slots:
-			var mi := MeshInstance3D.new()
-			mi.mesh = Brick.mesh_for(shapes[i % shapes.size()])
-			mi.material_override = MeshUtil.flat_material(Color.from_hsv(i / 24.0, 0.8, 0.9))
-			workshop.house.add_child(mi)
-			mi.transform = s["xform"]
-			i += 1
+		for step: Dictionary in study.trials["techniques"]["P"]["High"][1]["steps"]:
+			workshop.house.place_brick(workshop.bricks_by_id[step["brick"]], House.goal_transform(step))

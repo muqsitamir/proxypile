@@ -3,7 +3,7 @@ extends RefCounted
 ## Turns trials.json + participant ID into the ordered list of things to run.
 ##
 ## Group order (from the participant ID) gives four cells, two per proxy technique.
-## Each technique block: tutorial, practice (2 Low + 1 High, flagged practice),
+## Each technique block: tutorial, one six-placement practice build,
 ## then its two timed cells, each followed by a questionnaire break.
 ## Trial order within a timed cell is shuffled with a seed from the participant ID.
 
@@ -57,3 +57,34 @@ func _trial_seg(tech: String, clutter: String, trial: Dictionary, index: int, co
 		"clutter": trial["clutter"], "practice": practice, "trial": trial,
 		"index": index, "count": count,
 	}
+
+
+## Group the real session segments for direct access from the Test picker.
+func test_scenarios() -> Array[Dictionary]:
+	var groups := {}
+	for i in segments.size():
+		var segment := segments[i]
+		var technique: String = PPConfig.TECHNIQUE_NAMES[segment["technique"]]
+		var title := ""
+		var detail := ""
+		match segment["type"]:
+			"tutorial":
+				title = "%s · Tutorial" % technique
+			"trial":
+				var trial: Dictionary = segment["trial"]
+				if segment["practice"]:
+					title = "%s · Practice" % technique
+				else:
+					title = "%s · Timed %s" % [technique, segment["clutter"]]
+				detail = "%s · %d placements" % [trial["pattern"], trial["steps"].size()]
+			"break":
+				title = "Questionnaire break"
+				detail = "After %s" % segment["cell"]
+		if not groups.has(title):
+			groups[title] = []
+		groups[title].append({"index": i, "detail": detail})
+	groups["Session complete"] = [{"index": segments.size(), "detail": ""}]
+	var scenarios: Array[Dictionary] = []
+	for title: String in groups:
+		scenarios.append({"title": title, "options": groups[title]})
+	return scenarios

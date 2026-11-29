@@ -2,7 +2,7 @@ class_name GoalCue
 extends Node3D
 ## Closeness cues for the current step: a thin line from the real brick to the ghost that
 ## fades from grey to blue as the brick gets close, and (tutorial and practice only) a live
-## readout of the distance and angle errors next to the house.
+## readout of the distance and angle errors next to the baseplate.
 
 const FAR := Color(0.6, 0.6, 0.6, 0.35)
 
@@ -61,6 +61,6 @@ func update_cue(from: Vector3, to: Vector3, errors: Vector3, tol: float, in_zone
 	if show_readout:
 		readout.text = "%d mm   %d°%s" % [roundi(errors.x), roundi(errors.y), "   ✓" if in_zone else ""]
 		readout.modulate = PPConfig.HALO_IN_ZONE.lightened(0.4) if in_zone else Color(1, 1, 1)
-		# Above the house (below the status panel), facing the seat.
+		# Above the baseplate (below the status panel), facing the seat.
 		var p := house.global_position + Vector3(0, 0.27, 0)
 		readout.global_transform = Transform3D(Basis.looking_at(Vector3(0, 1.2, 0) - p, Vector3.UP, true), p)
