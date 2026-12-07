@@ -14,298 +14,369 @@
     "B12"
   ],
   "generated_by": "tools/generate_trials.gd",
-  "seed": 20261125,
   "techniques": {
     "P": {
       "High": [
         {
           "clutter": "High",
           "id": "P-High-01",
-          "pattern": "Key",
+          "pattern": "Spaceship",
           "practice": false,
           "steps": [
             {
-              "brick": "B06",
-              "slot": "S01",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -6.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S02",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -6.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S03",
-              "x": 0.0,
-              "yaw": 90,
-              "z": -6.0
-            },
-            {
-              "brick": "B04",
-              "slot": "S04",
-              "x": -6.0,
-              "yaw": 90,
-              "z": -4.5
-            },
-            {
-              "brick": "B07",
-              "slot": "S05",
-              "x": 2.5,
-              "yaw": 90,
-              "z": -5.5
-            },
-            {
-              "brick": "B02",
-              "slot": "S06",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B10",
-              "slot": "S07",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -3.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S08",
-              "x": 0.0,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
               "brick": "B01",
-              "slot": "S09",
-              "x": -2.0,
-              "yaw": 90,
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": 0.0,
+              "yaw": 0,
               "z": -1.0
             },
             {
-              "brick": "B12",
-              "slot": "S10",
+              "brick": "B02",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 0.0,
+              "yaw": 0,
+              "z": 2.0
+            },
+            {
+              "brick": "B03",
+              "layer": 1,
+              "part": 1,
+              "slot": "S03",
               "x": -2.0,
               "yaw": 90,
               "z": 1.0
             },
             {
-              "brick": "B10",
-              "slot": "S11",
-              "x": -0.5,
-              "yaw": 90,
-              "z": 2.5
-            },
-            {
               "brick": "B04",
-              "slot": "S12",
-              "x": 1.0,
-              "yaw": 90,
-              "z": 2.5
+              "layer": 0,
+              "part": 1,
+              "slot": "S04",
+              "x": -2.0,
+              "yaw": 0,
+              "z": 3.0
             },
             {
-              "brick": "B02",
-              "slot": "S13",
-              "x": 3.5,
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S05",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 3.0
+            },
+            {
+              "brick": "B06",
+              "layer": 1,
+              "part": 1,
+              "slot": "S06",
+              "x": -1.0,
+              "yaw": 90,
+              "z": -2.0
+            },
+            {
+              "brick": "B07",
+              "layer": 1,
+              "part": 1,
+              "slot": "S07",
+              "x": -1.0,
               "yaw": 90,
               "z": 3.0
             },
             {
-              "brick": "B09",
-              "slot": "S14",
-              "x": -1.0,
-              "yaw": 90,
-              "z": 4.0
+              "brick": "B10",
+              "layer": 1,
+              "part": 1,
+              "slot": "S08",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 3.0
             },
             {
-              "brick": "B06",
-              "slot": "S15",
-              "x": 0.5,
-              "yaw": 90,
-              "z": 5.0
+              "brick": "B09",
+              "layer": 1,
+              "part": 1,
+              "slot": "S09",
+              "x": 2.0,
+              "yaw": 270,
+              "z": 3.0
             },
             {
               "brick": "B07",
-              "slot": "S16",
-              "x": -1.5,
+              "layer": 1,
+              "part": 2,
+              "slot": "S10",
+              "x": -1.0,
               "yaw": 90,
-              "z": 6.5
+              "z": 0.0
             },
             {
-              "brick": "B05",
-              "slot": "S17",
-              "x": 1.0,
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S11",
+              "x": 0.0,
               "yaw": 90,
-              "z": 7.0
+              "z": -1.0
+            },
+            {
+              "brick": "B03",
+              "layer": 1,
+              "part": 2,
+              "slot": "S12",
+              "x": 2.0,
+              "yaw": 90,
+              "z": 1.0
             },
             {
               "brick": "B01",
-              "slot": "S18",
-              "x": 4.0,
+              "layer": 2,
+              "part": 2,
+              "slot": "S13",
+              "x": 0.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B02",
+              "layer": 2,
+              "part": 2,
+              "slot": "S14",
+              "x": -1.0,
               "yaw": 90,
-              "z": 7.0
+              "z": 3.0
+            },
+            {
+              "brick": "B05",
+              "layer": 2,
+              "part": 2,
+              "slot": "S15",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 3.0
+            },
+            {
+              "brick": "B06",
+              "layer": 3,
+              "part": 2,
+              "slot": "S16",
+              "x": 0.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B09",
+              "layer": 3,
+              "part": 2,
+              "slot": "S17",
+              "x": -1.0,
+              "yaw": 180,
+              "z": 3.0
+            },
+            {
+              "brick": "B10",
+              "layer": 3,
+              "part": 2,
+              "slot": "S18",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 2.0
             }
           ],
           "working_set": [
-            "B04",
-            "B07",
-            "B06",
             "B01",
-            "B12",
-            "B10",
-            "B09",
             "B02",
-            "B05"
+            "B03",
+            "B04",
+            "B05",
+            "B06",
+            "B07",
+            "B10",
+            "B09"
           ]
         },
         {
           "clutter": "High",
           "id": "P-High-02",
-          "pattern": "Mug",
+          "pattern": "Castle",
           "practice": false,
           "steps": [
             {
-              "brick": "B10",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -6.5,
+              "x": 0.0,
               "yaw": 90,
-              "z": -4.5
+              "z": -2.0
             },
             {
               "brick": "B03",
+              "layer": 0,
+              "part": 1,
               "slot": "S02",
               "x": -4.0,
-              "yaw": 90,
-              "z": -4.5
-            },
-            {
-              "brick": "B01",
-              "slot": "S03",
-              "x": -5.0,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B11",
-              "slot": "S04",
-              "x": -1.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B08",
-              "slot": "S05",
-              "x": 2.0,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B06",
-              "slot": "S06",
-              "x": 5.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B07",
-              "slot": "S07",
-              "x": -5.5,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B04",
-              "slot": "S08",
-              "x": -3.0,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S09",
-              "x": 6.0,
-              "yaw": 90,
+              "yaw": 0,
               "z": -1.0
             },
             {
-              "brick": "B11",
-              "slot": "S10",
-              "x": -6.5,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
               "brick": "B12",
-              "slot": "S11",
-              "x": -3.0,
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 0.0,
               "yaw": 90,
-              "z": 1.0
+              "z": 2.0
             },
             {
-              "brick": "B08",
-              "slot": "S12",
-              "x": 6.0,
-              "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B01",
-              "slot": "S13",
-              "x": -5.0,
-              "yaw": 90,
-              "z": 3.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S14",
-              "x": -1.0,
-              "yaw": 90,
-              "z": 2.5
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S04",
+              "x": 3.0,
+              "yaw": 0,
+              "z": -2.0
             },
             {
               "brick": "B07",
-              "slot": "S15",
-              "x": 2.5,
-              "yaw": 90,
-              "z": 2.5
+              "layer": 0,
+              "part": 1,
+              "slot": "S05",
+              "x": 3.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
-              "brick": "B06",
-              "slot": "S16",
-              "x": 5.5,
-              "yaw": 90,
-              "z": 3.0
+              "brick": "B09",
+              "layer": 0,
+              "part": 1,
+              "slot": "S06",
+              "x": -3.0,
+              "yaw": 0,
+              "z": 2.0
             },
             {
-              "brick": "B10",
-              "slot": "S17",
-              "x": -5.5,
+              "brick": "B08",
+              "layer": 1,
+              "part": 1,
+              "slot": "S07",
+              "x": -3.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B11",
+              "layer": 1,
+              "part": 1,
+              "slot": "S08",
+              "x": 0.0,
               "yaw": 90,
-              "z": 4.5
+              "z": -2.0
             },
             {
               "brick": "B04",
-              "slot": "S18",
-              "x": -4.0,
+              "layer": 1,
+              "part": 1,
+              "slot": "S09",
+              "x": 0.0,
               "yaw": 90,
-              "z": 4.5
+              "z": 2.0
+            },
+            {
+              "brick": "B01",
+              "layer": 1,
+              "part": 2,
+              "slot": "S10",
+              "x": 3.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 2,
+              "part": 2,
+              "slot": "S11",
+              "x": -4.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B12",
+              "layer": 2,
+              "part": 2,
+              "slot": "S12",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 2.0
+            },
+            {
+              "brick": "B05",
+              "layer": 2,
+              "part": 2,
+              "slot": "S13",
+              "x": 3.0,
+              "yaw": 0,
+              "z": -2.0
+            },
+            {
+              "brick": "B03",
+              "layer": 2,
+              "part": 2,
+              "slot": "S14",
+              "x": 0.0,
+              "yaw": 90,
+              "z": -2.0
+            },
+            {
+              "brick": "B11",
+              "layer": 3,
+              "part": 2,
+              "slot": "S15",
+              "x": 3.0,
+              "yaw": 0,
+              "z": -2.0
+            },
+            {
+              "brick": "B08",
+              "layer": 3,
+              "part": 2,
+              "slot": "S16",
+              "x": -3.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B07",
+              "layer": 3,
+              "part": 2,
+              "slot": "S17",
+              "x": -1.0,
+              "yaw": 90,
+              "z": -2.0
+            },
+            {
+              "brick": "B09",
+              "layer": 3,
+              "part": 2,
+              "slot": "S18",
+              "x": 1.0,
+              "yaw": 90,
+              "z": 2.0
             }
           ],
           "working_set": [
+            "B01",
+            "B03",
+            "B12",
+            "B05",
+            "B07",
+            "B09",
             "B08",
             "B11",
-            "B03",
-            "B04",
-            "B07",
-            "B06",
-            "B01",
-            "B12",
-            "B10"
+            "B04"
           ]
         }
       ],
@@ -313,331 +384,403 @@
         {
           "clutter": "Low",
           "id": "P-Low-01",
-          "pattern": "Boot",
+          "pattern": "Pier",
           "practice": false,
           "steps": [
             {
-              "brick": "B05",
+              "brick": "B02",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S02",
-              "x": -2.0,
+              "x": -1.0,
               "yaw": 90,
               "z": -1.0
             },
             {
-              "brick": "B02",
+              "brick": "B03",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B10",
+              "layer": 0,
+              "part": 1,
               "slot": "S03",
-              "x": -1.5,
-              "yaw": 90,
+              "x": -2.0,
+              "yaw": 0,
               "z": 1.0
             },
             {
-              "brick": "B09",
+              "brick": "B03",
+              "layer": 1,
+              "part": 2,
               "slot": "S04",
               "x": 1.0,
               "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S05",
-              "x": -2.0,
-              "yaw": 90,
-              "z": 3.0
+              "z": -1.0
             },
             {
               "brick": "B02",
-              "slot": "S06",
-              "x": 0.5,
+              "layer": 2,
+              "part": 2,
+              "slot": "S05",
+              "x": 0.0,
               "yaw": 90,
-              "z": 3.0
+              "z": -1.0
+            },
+            {
+              "brick": "B10",
+              "layer": 1,
+              "part": 2,
+              "slot": "S06",
+              "x": -2.0,
+              "yaw": 0,
+              "z": 1.0
             }
           ],
           "working_set": [
-            "B09",
             "B02",
-            "B05"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "P-Low-02",
-          "pattern": "Crook",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B11",
-              "slot": "S01",
-              "x": -0.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S02",
-              "x": 2.0,
-              "yaw": 90,
-              "z": -3.5
-            },
-            {
-              "brick": "B08",
-              "slot": "S03",
-              "x": -4.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S04",
-              "x": 0.0,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B11",
-              "slot": "S05",
-              "x": -4.5,
-              "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B08",
-              "slot": "S06",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 2.0
-            }
-          ],
-          "working_set": [
-            "B08",
-            "B11",
-            "B03"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "P-Low-03",
-          "pattern": "Chair",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B07",
-              "slot": "S01",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B06",
-              "slot": "S02",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B04",
-              "slot": "S03",
-              "x": 0.0,
-              "yaw": 90,
-              "z": -0.5
-            },
-            {
-              "brick": "B07",
-              "slot": "S04",
-              "x": 2.5,
-              "yaw": 90,
-              "z": -0.5
-            },
-            {
-              "brick": "B04",
-              "slot": "S05",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 0.5
-            },
-            {
-              "brick": "B06",
-              "slot": "S06",
-              "x": 3.5,
-              "yaw": 90,
-              "z": 1.0
-            }
-          ],
-          "working_set": [
-            "B04",
-            "B07",
-            "B06"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "P-Low-04",
-          "pattern": "Ledge",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B01",
-              "slot": "S01",
-              "x": -5.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B10",
-              "slot": "S02",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S03",
-              "x": 0.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B01",
-              "slot": "S04",
-              "x": 4.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B10",
-              "slot": "S05",
-              "x": -6.5,
-              "yaw": 90,
-              "z": 0.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S06",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 1.0
-            }
-          ],
-          "working_set": [
-            "B01",
-            "B12",
+            "B03",
             "B10"
           ]
         },
         {
           "clutter": "Low",
-          "id": "P-Low-05",
-          "pattern": "Hook",
+          "id": "P-Low-02",
+          "pattern": "Throne",
           "practice": false,
           "steps": [
             {
-              "brick": "B02",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -2.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S02",
               "x": 0.0,
-              "yaw": 90,
-              "z": -2.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S03",
-              "x": 2.0,
-              "yaw": 90,
-              "z": -2.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S04",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
-              "brick": "B02",
-              "slot": "S05",
-              "x": 4.5,
               "yaw": 90,
               "z": -1.0
             },
             {
-              "brick": "B09",
-              "slot": "S06",
-              "x": -4.0,
+              "brick": "B06",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": -1.0,
+              "yaw": 270,
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 1.0,
               "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B06",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 270,
+              "z": -1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": -2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B01",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 0.0,
+              "yaw": 90,
+              "z": -1.0
+            }
+          ],
+          "working_set": [
+            "B01",
+            "B06",
+            "B04"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "P-Low-03",
+          "pattern": "Archway",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B12",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": -1.0,
+              "yaw": 180,
+              "z": 0.0
+            },
+            {
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B07",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B07",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": -1.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B12",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 1.0,
+              "yaw": 270,
+              "z": -1.0
+            }
+          ],
+          "working_set": [
+            "B12",
+            "B05",
+            "B07"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "P-Low-04",
+          "pattern": "Lantern",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B08",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": 0.0,
+              "yaw": 270,
+              "z": -1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 1.0,
+              "yaw": 90,
+              "z": -1.0
+            },
+            {
+              "brick": "B02",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": -1.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B02",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B08",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 0.0,
+              "yaw": 180,
+              "z": 0.0
+            }
+          ],
+          "working_set": [
+            "B08",
+            "B04",
+            "B02"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "P-Low-05",
+          "pattern": "Bridge",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B11",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": -2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B03",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": -1.0,
+              "yaw": 90,
+              "z": 2.0
+            },
+            {
+              "brick": "B03",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 90,
+              "z": -1.0
+            },
+            {
+              "brick": "B11",
+              "layer": 2,
+              "part": 2,
+              "slot": "S05",
+              "x": 0.0,
+              "yaw": 90,
+              "z": -1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 1,
+              "part": 2,
+              "slot": "S06",
+              "x": -2.0,
+              "yaw": 0,
               "z": 2.0
             }
           ],
           "working_set": [
-            "B09",
-            "B02",
-            "B05"
+            "B11",
+            "B05",
+            "B03"
           ]
         },
         {
           "clutter": "Low",
           "id": "P-Low-06",
-          "pattern": "Crank",
+          "pattern": "Kiosk",
           "practice": false,
           "steps": [
             {
-              "brick": "B08",
+              "brick": "B09",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -6.0,
-              "yaw": 90,
+              "x": -1.0,
+              "yaw": 180,
               "z": -1.0
             },
             {
-              "brick": "B11",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S02",
-              "x": -5.5,
-              "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S03",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -0.5
-            },
-            {
-              "brick": "B08",
-              "slot": "S04",
               "x": 1.0,
-              "yaw": 90,
+              "yaw": 0,
               "z": 0.0
             },
             {
-              "brick": "B11",
-              "slot": "S05",
-              "x": 4.5,
+              "brick": "B10",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": -2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B09",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": -1.0,
               "yaw": 90,
               "z": 1.0
             },
             {
-              "brick": "B03",
+              "brick": "B10",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": 0.0,
+              "yaw": 0,
+              "z": -2.0
+            },
+            {
+              "brick": "B01",
+              "layer": 2,
+              "part": 2,
               "slot": "S06",
-              "x": 6.0,
+              "x": 0.0,
               "yaw": 90,
-              "z": 2.5
+              "z": 1.0
             }
           ],
           "working_set": [
-            "B08",
-            "B11",
-            "B03"
+            "B09",
+            "B01",
+            "B10"
           ]
         }
       ],
@@ -645,56 +788,68 @@
         {
           "clutter": "Low",
           "id": "P-PR-01",
-          "pattern": "Tile",
+          "pattern": "Gate",
           "practice": true,
           "steps": [
             {
-              "brick": "B10",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B01",
-              "slot": "S02",
               "x": -2.0,
-              "yaw": 90,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 2.0,
+              "yaw": 0,
               "z": -1.0
             },
             {
-              "brick": "B12",
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
               "slot": "S03",
-              "x": 2.0,
-              "yaw": 90,
-              "z": -1.0
+              "x": 1.0,
+              "yaw": 0,
+              "z": 2.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 2.0
             },
             {
               "brick": "B01",
-              "slot": "S04",
-              "x": -3.0,
-              "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B10",
+              "layer": 1,
+              "part": 2,
               "slot": "S05",
-              "x": -0.5,
+              "x": 0.0,
               "yaw": 90,
-              "z": 0.5
+              "z": -1.0
             },
             {
-              "brick": "B12",
+              "brick": "B05",
+              "layer": 2,
+              "part": 2,
               "slot": "S06",
-              "x": 2.0,
-              "yaw": 90,
-              "z": 1.0
+              "x": 0.0,
+              "yaw": 0,
+              "z": -1.0
             }
           ],
           "working_set": [
             "B01",
-            "B12",
-            "B10"
+            "B05",
+            "B04"
           ]
         }
       ]
@@ -704,291 +859,363 @@
         {
           "clutter": "High",
           "id": "T-High-01",
-          "pattern": "Hourglass",
+          "pattern": "House",
           "practice": false,
           "steps": [
             {
-              "brick": "B06",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -3.5,
-              "yaw": 90,
-              "z": -5.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S02",
               "x": -1.0,
-              "yaw": 90,
-              "z": -5.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S03",
-              "x": 1.0,
-              "yaw": 90,
-              "z": -5.0
-            },
-            {
-              "brick": "B04",
-              "slot": "S04",
-              "x": 3.0,
-              "yaw": 90,
-              "z": -5.5
-            },
-            {
-              "brick": "B07",
-              "slot": "S05",
-              "x": -1.5,
-              "yaw": 90,
-              "z": -3.5
-            },
-            {
-              "brick": "B02",
-              "slot": "S06",
-              "x": 1.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B10",
-              "slot": "S07",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -2.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S08",
-              "x": 0.0,
               "yaw": 90,
               "z": -1.0
             },
             {
-              "brick": "B01",
-              "slot": "S09",
+              "brick": "B02",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
               "x": -2.0,
               "yaw": 90,
               "z": 1.0
             },
             {
-              "brick": "B12",
-              "slot": "S10",
+              "brick": "B03",
+              "layer": 1,
+              "part": 1,
+              "slot": "S03",
+              "x": -3.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S04",
+              "x": 1.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S05",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B06",
+              "layer": 1,
+              "part": 1,
+              "slot": "S06",
+              "x": 0.0,
+              "yaw": 270,
+              "z": -1.0
+            },
+            {
+              "brick": "B07",
+              "layer": 0,
+              "part": 1,
+              "slot": "S07",
+              "x": 1.0,
+              "yaw": 90,
+              "z": 0.0
+            },
+            {
+              "brick": "B10",
+              "layer": 0,
+              "part": 1,
+              "slot": "S08",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B09",
+              "layer": 1,
+              "part": 1,
+              "slot": "S09",
               "x": 2.0,
               "yaw": 90,
               "z": 1.0
             },
             {
-              "brick": "B10",
-              "slot": "S11",
-              "x": -1.5,
+              "brick": "B07",
+              "layer": 1,
+              "part": 2,
+              "slot": "S10",
+              "x": -1.0,
               "yaw": 90,
-              "z": 2.5
+              "z": 1.0
             },
             {
               "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S11",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B03",
+              "layer": 2,
+              "part": 2,
               "slot": "S12",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 2.5
-            },
-            {
-              "brick": "B02",
-              "slot": "S13",
-              "x": -1.5,
-              "yaw": 90,
-              "z": 4.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S14",
-              "x": 1.0,
-              "yaw": 90,
-              "z": 4.0
-            },
-            {
-              "brick": "B06",
-              "slot": "S15",
-              "x": -4.5,
-              "yaw": 90,
-              "z": 5.0
-            },
-            {
-              "brick": "B07",
-              "slot": "S16",
-              "x": -1.5,
-              "yaw": 90,
-              "z": 5.5
-            },
-            {
-              "brick": "B05",
-              "slot": "S17",
-              "x": 1.0,
-              "yaw": 90,
-              "z": 6.0
+              "x": 2.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B01",
-              "slot": "S18",
-              "x": 4.0,
+              "layer": 2,
+              "part": 2,
+              "slot": "S13",
+              "x": -1.0,
               "yaw": 90,
-              "z": 6.0
+              "z": -1.0
+            },
+            {
+              "brick": "B02",
+              "layer": 2,
+              "part": 2,
+              "slot": "S14",
+              "x": -2.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 2,
+              "part": 2,
+              "slot": "S15",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B06",
+              "layer": 3,
+              "part": 2,
+              "slot": "S16",
+              "x": -2.0,
+              "yaw": 270,
+              "z": 0.0
+            },
+            {
+              "brick": "B09",
+              "layer": 3,
+              "part": 2,
+              "slot": "S17",
+              "x": 1.0,
+              "yaw": 270,
+              "z": 1.0
+            },
+            {
+              "brick": "B10",
+              "layer": 3,
+              "part": 2,
+              "slot": "S18",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -2.0
             }
           ],
           "working_set": [
-            "B04",
-            "B07",
-            "B06",
             "B01",
-            "B12",
-            "B10",
-            "B09",
             "B02",
-            "B05"
+            "B03",
+            "B04",
+            "B05",
+            "B06",
+            "B07",
+            "B10",
+            "B09"
           ]
         },
         {
           "clutter": "High",
           "id": "T-High-02",
-          "pattern": "Rocket",
+          "pattern": "Robot",
           "practice": false,
           "steps": [
             {
-              "brick": "B10",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -2.5,
-              "yaw": 90,
-              "z": -4.5
+              "x": -2.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B03",
+              "layer": 0,
+              "part": 1,
               "slot": "S02",
               "x": 0.0,
-              "yaw": 90,
-              "z": -4.5
+              "yaw": 0,
+              "z": 0.0
             },
             {
-              "brick": "B01",
+              "brick": "B12",
+              "layer": 1,
+              "part": 1,
               "slot": "S03",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -3.0
+              "x": -1.0,
+              "yaw": 270,
+              "z": 0.0
             },
             {
-              "brick": "B11",
+              "brick": "B05",
+              "layer": 2,
+              "part": 1,
               "slot": "S04",
-              "x": 1.5,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B08",
-              "slot": "S05",
               "x": -2.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B06",
-              "slot": "S06",
-              "x": 1.5,
-              "yaw": 90,
-              "z": -1.0
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B07",
-              "slot": "S07",
-              "x": -1.5,
-              "yaw": 90,
-              "z": 0.5
+              "layer": 2,
+              "part": 1,
+              "slot": "S05",
+              "x": -1.0,
+              "yaw": 0,
+              "z": -1.0
             },
             {
-              "brick": "B04",
-              "slot": "S08",
+              "brick": "B09",
+              "layer": 2,
+              "part": 1,
+              "slot": "S06",
               "x": 1.0,
-              "yaw": 90,
-              "z": 0.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S09",
-              "x": -6.0,
-              "yaw": 90,
-              "z": 2.0
-            },
-            {
-              "brick": "B11",
-              "slot": "S10",
-              "x": -2.5,
-              "yaw": 90,
-              "z": 2.0
-            },
-            {
-              "brick": "B12",
-              "slot": "S11",
-              "x": 1.0,
-              "yaw": 90,
-              "z": 2.0
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B08",
-              "slot": "S12",
-              "x": 5.0,
+              "layer": 3,
+              "part": 1,
+              "slot": "S07",
+              "x": -1.0,
+              "yaw": 270,
+              "z": 0.0
+            },
+            {
+              "brick": "B11",
+              "layer": 3,
+              "part": 1,
+              "slot": "S08",
+              "x": -1.0,
               "yaw": 90,
-              "z": 2.0
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 3,
+              "part": 1,
+              "slot": "S09",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B01",
-              "slot": "S13",
-              "x": -5.0,
+              "layer": 4,
+              "part": 2,
+              "slot": "S10",
+              "x": -1.0,
               "yaw": 90,
-              "z": 4.0
+              "z": 0.0
+            },
+            {
+              "brick": "B04",
+              "layer": 4,
+              "part": 2,
+              "slot": "S11",
+              "x": 2.0,
+              "yaw": 90,
+              "z": -1.0
+            },
+            {
+              "brick": "B12",
+              "layer": 5,
+              "part": 2,
+              "slot": "S12",
+              "x": -1.0,
+              "yaw": 270,
+              "z": 0.0
+            },
+            {
+              "brick": "B05",
+              "layer": 6,
+              "part": 2,
+              "slot": "S13",
+              "x": -1.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
               "brick": "B03",
+              "layer": 4,
+              "part": 2,
               "slot": "S14",
               "x": -1.0,
               "yaw": 90,
-              "z": 3.5
+              "z": 1.0
+            },
+            {
+              "brick": "B11",
+              "layer": 5,
+              "part": 2,
+              "slot": "S15",
+              "x": -2.0,
+              "yaw": 90,
+              "z": 2.0
+            },
+            {
+              "brick": "B08",
+              "layer": 7,
+              "part": 2,
+              "slot": "S16",
+              "x": -1.0,
+              "yaw": 270,
+              "z": 0.0
             },
             {
               "brick": "B07",
-              "slot": "S15",
-              "x": 2.5,
-              "yaw": 90,
-              "z": 3.5
-            },
-            {
-              "brick": "B06",
-              "slot": "S16",
-              "x": 5.5,
-              "yaw": 90,
-              "z": 4.0
-            },
-            {
-              "brick": "B10",
+              "layer": 5,
+              "part": 2,
               "slot": "S17",
-              "x": -1.5,
-              "yaw": 90,
-              "z": 4.5
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
-              "brick": "B04",
+              "brick": "B09",
+              "layer": 8,
+              "part": 2,
               "slot": "S18",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 4.5
+              "x": -2.0,
+              "yaw": 0,
+              "z": 0.0
             }
           ],
           "working_set": [
+            "B01",
+            "B03",
+            "B12",
+            "B05",
+            "B07",
+            "B09",
             "B08",
             "B11",
-            "B03",
-            "B04",
-            "B07",
-            "B06",
-            "B01",
-            "B12",
-            "B10"
+            "B04"
           ]
         }
       ],
@@ -996,331 +1223,403 @@
         {
           "clutter": "Low",
           "id": "T-Low-01",
-          "pattern": "Bridge",
+          "pattern": "Tower",
           "practice": false,
           "steps": [
             {
-              "brick": "B05",
-              "slot": "S01",
-              "x": -4.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S02",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
               "brick": "B02",
-              "slot": "S03",
-              "x": 0.5,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B09",
-              "slot": "S04",
-              "x": 3.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B05",
-              "slot": "S05",
-              "x": -6.0,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
-              "brick": "B02",
-              "slot": "S06",
-              "x": 5.5,
-              "yaw": 90,
-              "z": 0.0
-            }
-          ],
-          "working_set": [
-            "B09",
-            "B02",
-            "B05"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "T-Low-02",
-          "pattern": "Pennant",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B11",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -2.0
+              "x": 0.0,
+              "yaw": 0,
+              "z": -1.0
             },
             {
               "brick": "B03",
+              "layer": 0,
+              "part": 1,
               "slot": "S02",
-              "x": -2.0,
-              "yaw": 90,
-              "z": -2.5
-            },
-            {
-              "brick": "B08",
-              "slot": "S03",
-              "x": 2.0,
-              "yaw": 90,
-              "z": -3.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S04",
               "x": 0.0,
-              "yaw": 90,
-              "z": -1.5
-            },
-            {
-              "brick": "B11",
-              "slot": "S05",
-              "x": 3.5,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B08",
-              "slot": "S06",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 0.0
-            }
-          ],
-          "working_set": [
-            "B08",
-            "B11",
-            "B03"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "T-Low-03",
-          "pattern": "Corner",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B07",
-              "slot": "S01",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -2.5
-            },
-            {
-              "brick": "B06",
-              "slot": "S02",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B04",
-              "slot": "S03",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 0.5
-            },
-            {
-              "brick": "B07",
-              "slot": "S04",
-              "x": -2.5,
-              "yaw": 90,
-              "z": 1.5
-            },
-            {
-              "brick": "B04",
-              "slot": "S05",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 1.5
-            },
-            {
-              "brick": "B06",
-              "slot": "S06",
-              "x": 2.5,
               "yaw": 90,
               "z": 1.0
-            }
-          ],
-          "working_set": [
-            "B04",
-            "B07",
-            "B06"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "T-Low-04",
-          "pattern": "Cross",
-          "practice": false,
-          "steps": [
+            },
             {
-              "brick": "B01",
-              "slot": "S01",
-              "x": 0.0,
-              "yaw": 90,
+              "brick": "B10",
+              "layer": 1,
+              "part": 1,
+              "slot": "S03",
+              "x": -1.0,
+              "yaw": 0,
               "z": -2.0
             },
             {
-              "brick": "B10",
-              "slot": "S02",
-              "x": -4.5,
-              "yaw": 90,
-              "z": -0.5
-            },
-            {
-              "brick": "B12",
-              "slot": "S03",
-              "x": -2.0,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
-              "brick": "B01",
+              "brick": "B03",
+              "layer": 1,
+              "part": 2,
               "slot": "S04",
-              "x": 2.0,
-              "yaw": 90,
+              "x": 0.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B02",
+              "layer": 2,
+              "part": 2,
+              "slot": "S05",
+              "x": 0.0,
+              "yaw": 0,
               "z": 0.0
             },
             {
               "brick": "B10",
-              "slot": "S05",
-              "x": -0.5,
-              "yaw": 90,
-              "z": 1.5
-            },
-            {
-              "brick": "B12",
+              "layer": 3,
+              "part": 2,
               "slot": "S06",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 2.0
+              "x": -1.0,
+              "yaw": 0,
+              "z": -1.0
             }
           ],
           "working_set": [
-            "B01",
-            "B12",
+            "B02",
+            "B03",
             "B10"
           ]
         },
         {
           "clutter": "Low",
-          "id": "T-Low-05",
-          "pattern": "Zigzag",
+          "id": "T-Low-02",
+          "pattern": "Rocket",
           "practice": false,
           "steps": [
             {
-              "brick": "B02",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -5.5,
-              "yaw": 90,
-              "z": -2.0
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B06",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": -1.0,
+              "yaw": 180,
+              "z": 0.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B06",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 270,
+              "z": -1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B01",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
+            }
+          ],
+          "working_set": [
+            "B01",
+            "B06",
+            "B04"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "T-Low-03",
+          "pattern": "Fountain",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B12",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": 0.0,
+              "yaw": 270,
+              "z": -1.0
             },
             {
               "brick": "B05",
+              "layer": 0,
+              "part": 1,
               "slot": "S02",
-              "x": -3.0,
-              "yaw": 90,
-              "z": -2.0
+              "x": 0.0,
+              "yaw": 0,
+              "z": 0.0
             },
             {
-              "brick": "B09",
+              "brick": "B07",
+              "layer": 0,
+              "part": 1,
               "slot": "S03",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B07",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
               "x": -2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B12",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 0.0
+            }
+          ],
+          "working_set": [
+            "B12",
+            "B05",
+            "B07"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "T-Low-04",
+          "pattern": "Crane",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B08",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": -2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B02",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 0.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": -2.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
+              "brick": "B02",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": 0.0,
+              "yaw": 90,
+              "z": 1.0
+            },
+            {
+              "brick": "B08",
+              "layer": 2,
+              "part": 2,
+              "slot": "S06",
+              "x": 1.0,
+              "yaw": 0,
+              "z": 0.0
+            }
+          ],
+          "working_set": [
+            "B08",
+            "B04",
+            "B02"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "T-Low-05",
+          "pattern": "Serpent",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B11",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": -1.0,
               "yaw": 90,
               "z": -1.0
             },
             {
               "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B03",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": -2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B03",
+              "layer": 1,
+              "part": 2,
               "slot": "S04",
               "x": 0.0,
               "yaw": 90,
               "z": 0.0
             },
             {
-              "brick": "B02",
+              "brick": "B11",
+              "layer": 2,
+              "part": 2,
               "slot": "S05",
-              "x": 2.5,
+              "x": 0.0,
+              "yaw": 90,
+              "z": 0.0
+            },
+            {
+              "brick": "B05",
+              "layer": 1,
+              "part": 2,
+              "slot": "S06",
+              "x": 2.0,
+              "yaw": 0,
+              "z": -1.0
+            }
+          ],
+          "working_set": [
+            "B11",
+            "B05",
+            "B03"
+          ]
+        },
+        {
+          "clutter": "Low",
+          "id": "T-Low-06",
+          "pattern": "Nest",
+          "practice": false,
+          "steps": [
+            {
+              "brick": "B09",
+              "layer": 0,
+              "part": 1,
+              "slot": "S01",
+              "x": 2.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": -1.0,
               "yaw": 90,
               "z": 1.0
             },
             {
+              "brick": "B10",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": -3.0,
+              "yaw": 0,
+              "z": -1.0
+            },
+            {
               "brick": "B09",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": 0.0,
+              "yaw": 270,
+              "z": 1.0
+            },
+            {
+              "brick": "B10",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
+              "x": -3.0,
+              "yaw": 0,
+              "z": 0.0
+            },
+            {
+              "brick": "B01",
+              "layer": 2,
+              "part": 2,
               "slot": "S06",
-              "x": 5.0,
+              "x": -1.0,
               "yaw": 90,
               "z": 1.0
             }
           ],
           "working_set": [
             "B09",
-            "B02",
-            "B05"
-          ]
-        },
-        {
-          "clutter": "Low",
-          "id": "T-Low-06",
-          "pattern": "Fork",
-          "practice": false,
-          "steps": [
-            {
-              "brick": "B08",
-              "slot": "S01",
-              "x": -4.0,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B11",
-              "slot": "S02",
-              "x": 3.5,
-              "yaw": 90,
-              "z": -1.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S03",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 0.5
-            },
-            {
-              "brick": "B08",
-              "slot": "S04",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
-              "brick": "B11",
-              "slot": "S05",
-              "x": 3.5,
-              "yaw": 90,
-              "z": 1.0
-            },
-            {
-              "brick": "B03",
-              "slot": "S06",
-              "x": 0.0,
-              "yaw": 90,
-              "z": 1.5
-            }
-          ],
-          "working_set": [
-            "B08",
-            "B11",
-            "B03"
+            "B01",
+            "B10"
           ]
         }
       ],
@@ -1328,60 +1627,156 @@
         {
           "clutter": "Low",
           "id": "T-PR-01",
-          "pattern": "Steps",
+          "pattern": "Ziggurat",
           "practice": true,
           "steps": [
             {
-              "brick": "B10",
+              "brick": "B01",
+              "layer": 0,
+              "part": 1,
               "slot": "S01",
-              "x": -4.5,
+              "x": 0.0,
               "yaw": 90,
-              "z": -1.5
+              "z": -1.0
+            },
+            {
+              "brick": "B05",
+              "layer": 0,
+              "part": 1,
+              "slot": "S02",
+              "x": -1.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 0,
+              "part": 1,
+              "slot": "S03",
+              "x": 0.0,
+              "yaw": 0,
+              "z": 1.0
+            },
+            {
+              "brick": "B04",
+              "layer": 1,
+              "part": 2,
+              "slot": "S04",
+              "x": -1.0,
+              "yaw": 90,
+              "z": -2.0
             },
             {
               "brick": "B01",
-              "slot": "S02",
-              "x": -4.0,
-              "yaw": 90,
-              "z": 0.0
-            },
-            {
-              "brick": "B12",
-              "slot": "S03",
+              "layer": 1,
+              "part": 2,
+              "slot": "S05",
               "x": 0.0,
               "yaw": 90,
               "z": 0.0
             },
             {
-              "brick": "B01",
-              "slot": "S04",
-              "x": -3.0,
-              "yaw": 90,
-              "z": 2.0
-            },
-            {
-              "brick": "B10",
-              "slot": "S05",
-              "x": -0.5,
-              "yaw": 90,
-              "z": 1.5
-            },
-            {
-              "brick": "B12",
+              "brick": "B05",
+              "layer": 2,
+              "part": 2,
               "slot": "S06",
-              "x": 2.0,
-              "yaw": 90,
-              "z": 2.0
+              "x": 0.0,
+              "yaw": 0,
+              "z": 0.0
             }
           ],
           "working_set": [
             "B01",
-            "B12",
-            "B10"
+            "B05",
+            "B04"
           ]
         }
       ]
     }
   },
-  "version": 3
+  "tutorial": {
+    "P": {
+      "pattern": "Footbridge",
+      "steps": [
+        {
+          "brick": "B03",
+          "layer": 0,
+          "part": 1,
+          "slot": "S01",
+          "x": -2.0,
+          "yaw": 0,
+          "z": 0.0
+        },
+        {
+          "brick": "B05",
+          "layer": 0,
+          "part": 1,
+          "slot": "S02",
+          "x": 2.0,
+          "yaw": 0,
+          "z": 0.0
+        },
+        {
+          "brick": "B03",
+          "layer": 1,
+          "part": 2,
+          "slot": "S03",
+          "x": 0.0,
+          "yaw": 90,
+          "z": -1.0
+        },
+        {
+          "brick": "B05",
+          "layer": 2,
+          "part": 2,
+          "slot": "S04",
+          "x": 0.0,
+          "yaw": 0,
+          "z": 0.0
+        }
+      ]
+    },
+    "T": {
+      "pattern": "Totem",
+      "steps": [
+        {
+          "brick": "B03",
+          "layer": 0,
+          "part": 1,
+          "slot": "S01",
+          "x": -1.0,
+          "yaw": 0,
+          "z": 0.0
+        },
+        {
+          "brick": "B05",
+          "layer": 1,
+          "part": 1,
+          "slot": "S02",
+          "x": 0.0,
+          "yaw": 0,
+          "z": 0.0
+        },
+        {
+          "brick": "B03",
+          "layer": 2,
+          "part": 2,
+          "slot": "S03",
+          "x": 0.0,
+          "yaw": 90,
+          "z": -1.0
+        },
+        {
+          "brick": "B05",
+          "layer": 3,
+          "part": 2,
+          "slot": "S04",
+          "x": 0.0,
+          "yaw": 0,
+          "z": -1.0
+        }
+      ]
+    }
+  },
+  "version": 4
 }

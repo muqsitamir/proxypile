@@ -86,8 +86,8 @@ func _floor() -> void:
 			z += plank_len
 		x += w
 	# Work-zone rug under the seat and the table: moss field, cream border.
-	solid.box_at(Vector3(0, 0.003, -1.9), Vector3(3.4, 0.006, 6.0), Color(0.86, 0.82, 0.72), 1.0, false)
-	solid.box_at(Vector3(0, 0.0065, -1.9), Vector3(3.1, 0.007, 5.7), Color(0.4, 0.44, 0.33), 1.0, false)
+	solid.box_at(Vector3(0, 0.003, -1.55), Vector3(3.0, 0.006, 5.3), Color(0.86, 0.82, 0.72), 1.0, false)
+	solid.box_at(Vector3(0, 0.0065, -1.55), Vector3(2.7, 0.007, 5.0), Color(0.4, 0.44, 0.33), 1.0, false)
 
 
 ## Wall frame: local X runs along the wall, Y up, Z points into the room, origin at floor level.

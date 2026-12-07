@@ -13,7 +13,8 @@ var _hint := ""
 var _hint_t := 0.0
 var _prompt_text := ""
 var _shown_second := -1
-
+## Build part shown last (1 = base, 2 = finish); a change to 2 shows a short hint.
+var _last_part := 0
 
 func setup(p_study: Study, p_camera: XRCamera3D) -> void:
 	study = p_study
@@ -80,7 +81,8 @@ func _ready_text() -> String:
 	elif not s["practice"] and s["index"] == 1:
 		head = "Next part: %d timed trials.\n" % s["count"]
 	var kind := "Practice trial" if s["practice"] else "Trial"
-	return "%s%s · %s\n%d placements\nPress A when ready" % [head, kind, s["trial"]["pattern"], steps]
+	return "%s%s · build the %s\n%d placements in 2 parts: a base, then finish it with the same bricks\nPress A when ready" % [
+		head, kind, s["trial"]["pattern"], steps]
 
 
 ## A short hint that temporarily replaces the prompt (e.g. wrong hand).
@@ -115,13 +117,20 @@ func refresh() -> void:
 		Study.State.READY, Study.State.STEP, Study.State.STEP_DONE, Study.State.BUILD_DONE:
 			var lines := [tech, s["trial"]["pattern"]]
 			lines.append("Practice" if s["practice"] else "Trial %d of %d" % [s["index"], s["count"]])
-			if study.state != Study.State.READY:
-				lines.append("Step %d of %d" % [study.step_index + 1, study.steps().size()])
+			if study.state == Study.State.BUILD_DONE:
+				lines.append("%s complete!" % s["trial"]["pattern"])
+			elif study.state != Study.State.READY:
+				var part := int(study.steps()[study.step_index].get("part", 1))
+				lines.append("Part %d of 2 · step %d of %d" % [part, study.step_index + 1, study.steps().size()])
+				if part == 2 and _last_part == 1 and study.state == Study.State.STEP:
+					show_hint("Base done! Finish the %s with the same bricks." % s["trial"]["pattern"], 3.0)
+				_last_part = part
 				if not s["practice"]:
 					_shown_second = int(study.trial_clock)
 					lines.append("Time  %d:%02d" % [_shown_second / 60, _shown_second % 60])
 			st = "\n".join(lines)
 			if study.state == Study.State.READY:
+				_last_part = 0
 				pr = _ready_text()
 		Study.State.BREAK:
 			pr = "Take off the headset for a short questionnaire."

@@ -15,10 +15,13 @@ func _ready() -> void:
 	update_bounds()
 
 
-## Placement coordinates are relative to the centre of the plate, in studs.
+## Placement coordinates are relative to the centre of the plate, in studs;
+## `layer` stacks the brick that many brick heights above the plate (0 = on the plate).
 static func goal_transform(step: Dictionary) -> Transform3D:
 	var position_studs := Vector3(float(step["x"]), 0.0, float(step["z"]))
-	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(step["yaw"]))), position_studs * PPConfig.STUD_PITCH)
+	var height := float(step.get("layer", 0)) * PPConfig.BRICK_HEIGHT
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(step["yaw"]))),
+		position_studs * PPConfig.STUD_PITCH + Vector3(0.0, height, 0.0))
 
 
 func place_brick(brick: Brick, pose: Transform3D) -> MeshInstance3D:

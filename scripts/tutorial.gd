@@ -5,22 +5,9 @@ extends Node
 ## Permanent mode adds parking, touch regrab and fly-to-hand.
 
 const BRICKS := ["B03", "B05"] # orange 1x4, purple 2x2: easy to tell apart
-## 2 bricks x 2 placements: the first is fully guided, the rest are on the participant's own.
-const PATTERNS := {"T": "Paddle", "P": "Bench"}
-const PLACEMENTS := {
-	"T": [
-		{"brick": "B03", "x": -0.5, "z": 3, "yaw": 0},
-		{"brick": "B05", "x": -1, "z": -4, "yaw": 0},
-		{"brick": "B03", "x": -0.5, "z": -1, "yaw": 0},
-		{"brick": "B05", "x": 1, "z": -4, "yaw": 0},
-	],
-	"P": [
-		{"brick": "B03", "x": -2, "z": -0.5, "yaw": 90},
-		{"brick": "B05", "x": -3, "z": 1, "yaw": 0},
-		{"brick": "B03", "x": 2, "z": -0.5, "yaw": 90},
-		{"brick": "B05", "x": 3, "z": 1, "yaw": 0},
-	],
-}
+## A tiny two-part model per technique (data/trials.json "tutorial", drawn in
+## tools/generate_trials.gd): 2 bricks x 2 placements, the first fully guided.
+## Placement 3 reuses the orange 1x4 (in P, its parked copy flies back).
 
 var study: Study
 var workshop: Workshop
@@ -29,10 +16,18 @@ var ui: StudyUI
 var technique := "T"
 var stages: Array[String] = []
 var stage := 0
-var round := 0 # which placement (index into PLACEMENTS)
+var round := 0 # which placement (index into placements())
 var _wait_t := 0.0
 var _diag_t := 0.0
 signal diag(row: Dictionary)
+
+
+func placements(tech: String) -> Array:
+	return study.trials["tutorial"][tech]["steps"]
+
+
+func pattern(tech: String) -> String:
+	return study.trials["tutorial"][tech]["pattern"]
 
 
 func setup(p_study: Study, p_ui: StudyUI) -> void:
@@ -69,7 +64,7 @@ func begin(tech: String) -> void:
 func _setup_round() -> void:
 	for b in workshop.bricks:
 		b.set_task_halo(Color(0, 0, 0, 0))
-	var placement: Dictionary = PLACEMENTS[technique][round]
+	var placement: Dictionary = placements(technique)[round]
 	var brick: Brick = workshop.bricks_by_id[placement["brick"]]
 	study.target = brick
 	study.goal_local = House.goal_transform(placement)
@@ -99,8 +94,10 @@ func _process(delta: float) -> void:
 			proxies.other_hand().to_upper(), _grab_verb(), proxies.other_hand().to_upper()]
 	ui.set_prompt(text)
 	var done := name == "done"
-	ui.status.set_text("%s\nTutorial · %s\n%s" % [PPConfig.TECHNIQUE_NAMES[technique], PATTERNS[technique],
-		"Done" if done else "Step %d of %d" % [round + 1, PLACEMENTS[technique].size()]])
+	var count := placements(technique).size()
+	ui.status.set_text("%s\nTutorial · %s\n%s" % [PPConfig.TECHNIQUE_NAMES[technique], pattern(technique),
+		"%s complete!" % pattern(technique) if done else "Part %d of 2 · step %d of %d" % [
+			1 if round < count / 2 else 2, round + 1, count]])
 	_diag_t -= delta
 	if _diag_t <= 0.0:
 		_diag_t = 0.5
@@ -134,13 +131,15 @@ func _prompt(name: String) -> String:
 		"place":
 			var t := "Now the %s brick to its new white ghost, on your own:\nbaseplate in your %s hand, brick in your %s hand, release when blue." % [
 				study.target.shape, np, pr]
+			if round == placements(technique).size() / 2:
+				t = "Base done! Part 2 finishes the %s with the same two bricks.\n" % pattern(technique) + t
 			if technique == "T" and round == 1:
 				t += "\nCopies disappear when you let go: grab again as often as you like."
 			return t
 		"fly":
 			return "With your %s hand, touch or point at the parked 1×4 proxy and %s.\nFind the cyan proxy where you last released it." % [pr, grab]
 		"done":
-			return "Tutorial done.\nNext up: one practice build with 6 placements.\nPress A to continue."
+			return "You built the %s!\nEvery build works like this: part 1 makes the base, part 2 reuses the same bricks to finish it.\nNext up: one practice build with 6 placements.\nPress A to continue." % pattern(technique)
 	return ""
 
 

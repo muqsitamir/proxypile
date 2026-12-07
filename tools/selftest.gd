@@ -51,9 +51,31 @@ func _check_pattern_sets() -> void:
 		for i in first.size():
 			var a: Array = first[i].steps
 			var b: Array = second[i].steps
+			check(a.size() == b.size(), "paired builds have the same number of steps")
 			for j in a.size():
-				check(a[j].brick == b[j].brick and a[j].yaw == b[j].yaw,
-					"paired builds request the same piece and orientation at each step")
+				check(a[j].brick == b[j].brick and a[j].part == b[j].part,
+					"paired builds request the same piece in the same part at each step")
+	# Every build (and both tutorials) can really be built in order, and part 2 reuses
+	# exactly the part 1 bricks, so every brick needs reselecting once.
+	var builds: Array = [trials.tutorial.T, trials.tutorial.P]
+	for technique in ["T", "P"]:
+		for cell in ["practice", "Low", "High"]:
+			builds.append_array(trials.techniques[technique][cell])
+	for build: Dictionary in builds:
+		var problems := Blueprint.validate(build.steps)
+		check(problems.is_empty(), "%s is buildable %s" % [build.pattern, problems])
+		var part1 := []
+		var part2 := []
+		for st: Dictionary in build.steps:
+			(part1 if int(st.part) == 1 else part2).append(st.brick)
+		var distinct := {}
+		for brick in part1:
+			distinct[brick] = true
+		part1.sort()
+		part2.sort()
+		check(distinct.size() == part1.size() and part1 == part2,
+			"%s: part 2 reuses each part 1 brick once" % build.pattern)
+		check(build.steps.any(func(st): return int(st.layer) > 0), "%s is a 3D model" % build.pattern)
 
 
 func _run_test_mode() -> void:
@@ -210,7 +232,7 @@ func _run() -> void:
 		check(ray.pick(eye, dir) == b, "ray straight at %s picks it" % b.object_id)
 		# Subtended angle must stay under 8 degrees.
 		var geometry := b.shelf_geometry_from(eye)
-		check(geometry.x - b.world_bounds_radius() >= 10.0, "%s lies entirely beyond 10 m" % b.object_id)
+		check(geometry.x - b.world_bounds_radius() >= 4.5, "%s stays out of reach (beyond 4.5 m)" % b.object_id)
 		var ang := geometry.y
 		check(ang < 8.0, "%s subtends %.1f deg" % [b.object_id, ang])
 	for origin in [eye, eye + Vector3.FORWARD * 0.6]:
@@ -516,7 +538,7 @@ func _run_more4() -> void:
 			check(r["fps_mean"] > 0.0 and r["fps_min"] > 0.0 and r["fps_min"] <= r["fps_mean"] + 0.01,
 				"step %d frame rate %.1f / %.1f" % [k + 1, r["fps_mean"], r["fps_min"]])
 			check(r["tracking_lost_s"] >= 0.0, "tracking loss logged")
-			check(r["shelf_distance_m"] >= 10.0 and r["shelf_pick_span_deg"] > 0.0 and r["shelf_pick_span_deg"] < 8.0,
+			check(r["shelf_distance_m"] >= 4.5 and r["shelf_pick_span_deg"] > 0.0 and r["shelf_pick_span_deg"] < 8.0,
 				"step records distant shelf geometry relative to the headset")
 		for r in rows:
 			check(absf(r["distance_mm"] - 3.0) < 0.2 and absf(r["angle_deg"] - 4.0) < 0.2,

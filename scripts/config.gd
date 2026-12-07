@@ -2,13 +2,14 @@ class_name PPConfig
 extends RefCounted
 ## All study constants live here so they can be changed in one place.
 
-const BUILD_VERSION := "0.5.0"
+const BUILD_VERSION := "0.6.0"
 
 # --- Acceptance zone (step ends when the brick proxy is released inside it) ---
 const ACCEPT_POS_MM := 20.0
 const ACCEPT_ANGLE_DEG := 20.0
 const NEXT_STEP_DELAY_S := 0.5
-const FINAL_BUILD_DELAY_S := 1.5
+## Long enough to see the finished model before the next trial is prepared.
+const FINAL_BUILD_DELAY_S := 2.5
 ## Tolerances (mm and deg) the experimenter menu cycles through for piloting.
 const TOLERANCE_STEPS := [20.0, 30.0, 40.0]
 
@@ -27,8 +28,8 @@ const ROOM_HEIGHT := 4.2
 const TABLE_DISTANCE := 3.0
 const TABLE_TOP := 0.75
 const TABLE_SIZE := Vector2(1.0, 0.7)
-const SHELF_DISTANCE := 11.0
-const SHELF_ANGLE_DEG := 35.0 # to the right of straight ahead
+const SHELF_DISTANCE := 5.0
+const SHELF_ANGLE_DEG := 20.0 # to the right of straight ahead, clear of the table and status panel
 const SHELF_LEVELS := [0.45, 0.8, 1.15] # top surface height of each board
 const SHELF_SIZE := Vector3(1.0, 1.35, 0.35)
 const SHELF_SPACING := 0.22 # between brick centres on one board
@@ -46,7 +47,7 @@ const PROXY_ALPHA := 0.7
 const PROXY_FADE_S := 0.15
 const PROXY_FLY_S := 0.2
 const TOUCH_GRAB_RADIUS := 0.06
-## Centre-to-ray allowance, about 0.38 degrees at the 11 m shelf.
+## Centre-to-ray allowance, about 0.84 degrees at the 5 m shelf.
 const SHELF_ASSIST_RADIUS_M := SHELF_SPACING / 3.0
 const ANCHOR_CONE_DEG := 3.0
 const RAY_LENGTH := 14.0

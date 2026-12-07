@@ -318,6 +318,19 @@ func debug_setup(what: String) -> void:
 		proxies._on_grab_started("right")
 		proxies.held["right"].set_halo(PPConfig.HALO_TARGET)
 		proxies.held["left"].set_halo(PPConfig.HALO_ANCHOR)
+	if what.begins_with("build:") or what.begins_with("part1:"):
+		# The finished model (or just its base) of any build, by pattern name.
+		start_screen.dismiss()
+		var pattern := what.get_slice(":", 1)
+		var builds: Array = [study.trials["tutorial"]["T"], study.trials["tutorial"]["P"]]
+		for technique in ["T", "P"]:
+			for cell in ["practice", "Low", "High"]:
+				builds.append_array(study.trials["techniques"][technique][cell])
+		for build: Dictionary in builds:
+			if build["pattern"] == pattern:
+				for step: Dictionary in build["steps"]:
+					if what.begins_with("build:") or int(step["part"]) == 1:
+						workshop.house.place_brick(workshop.bricks_by_id[step["brick"]], House.goal_transform(step))
 	if what == "slots":
 		for step: Dictionary in study.trials["techniques"]["P"]["High"][1]["steps"]:
 			workshop.house.place_brick(workshop.bricks_by_id[step["brick"]], House.goal_transform(step))

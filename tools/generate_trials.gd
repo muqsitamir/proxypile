@@ -1,80 +1,200 @@
 extends SceneTree
-## Regenerates the two technique blocks from named, stud-aligned patterns.
+## Regenerates data/trials.json from the drawn models below.
 ## Run: Godot --headless --path . --xr-mode off --script res://tools/generate_trials.gd
+##
+## Every build is a small 3D model made in two parts. Part 1 (the first half of the steps)
+## builds the base with each working-set brick once; part 2 finishes the model with the
+## same bricks again, so every brick has to be reselected: permanent proxies can be reused,
+## temporary ones must be recreated. Low = 3 bricks x 2 = 6 placements; High = 9 x 2 = 18.
+##
+## Models come in pairs that share `pieces` (the same brick at every step) but have different
+## shapes; one of each pair goes to each technique bank, and SessionPlan swaps the banks
+## for every second group cycle. See scripts/blueprint.gd for the drawing format.
 
-const SEED := 20261125
 const OUT := "res://data/trials.json"
-## Each occupied cell reserves up to four studs across and two studs deep.
-const PRACTICE := [
-	{"name": "Steps", "rows": ["#...", "##..", "###."]},
-	{"name": "Tile", "rows": ["###.", "###."]},
-]
+
+const PRACTICE := {
+	"pieces": {"a": "2x4", "b": "2x2", "c": "1x2", "d": "1x2", "e": "2x4", "f": "2x2"},
+	"pair": [
+		{"name": "Ziggurat", "layers": [
+			["aaaa", "aaaa", "bbc.", "bbc."],
+			["dd..", "eeee", "eeee", "...."],
+			["....", ".ff.", ".ff.", "...."],
+		]},
+		{"name": "Gate", "layers": [
+			["aa..bb", "aa..bb", "aa....", "aa..c.", "....c."],
+			[".eeee.", ".eeee.", "......", "....d.", "....d."],
+			["..ff..", "..ff..", "......", "......", "......"],
+		]},
+	],
+}
+
 const LOW := [
-	[
-		{"name": "Bridge", "rows": ["####", "#..#"]},
-		{"name": "Pennant", "rows": ["###.", ".##.", ".#.."]},
-		{"name": "Corner", "rows": ["#...", "#...", "#...", "###."]},
-		{"name": "Cross", "rows": [".#..", "###.", ".#..", ".#.."]},
-		{"name": "Zigzag", "rows": ["##..", ".##.", "..##"]},
-		{"name": "Fork", "rows": ["#.#.", "###.", ".#.."]},
-	],
-	[
-		{"name": "Boot", "rows": ["#...", "#...", "##..", "##.."]},
-		{"name": "Crook", "rows": [".##.", "##..", "#...", "#..."]},
-		{"name": "Chair", "rows": ["#...", "###.", "#.#."]},
-		{"name": "Ledge", "rows": ["####", "##.."]},
-		{"name": "Hook", "rows": [".###", ".#.#", ".#.."]},
-		{"name": "Crank", "rows": ["#...", "####", "...#"]},
-	],
-]
-const HIGH := [
-	[
-		{"name": "Hourglass", "rows": ["####", ".##.", ".##.", ".##.", ".##.", ".##.", "####"]},
-		{"name": "Rocket", "rows": [".##.", ".##.", ".##.", ".##.", "####", "####", ".##."]},
-	],
-	[
-		{"name": "Key", "rows": ["###.", "#.#.", "###.", ".#..", ".#..", ".###", ".##.", ".###"]},
-		{"name": "Mug", "rows": ["##..", "####", "##.#", "##.#", "####", "##.."]},
-	],
+	{"pieces": {"a": "2x3", "b": "1x4", "c": "1x1", "d": "1x4", "e": "2x3", "f": "1x1"},
+	"pair": [
+		{"name": "Tower", "layers": [
+			[".aa.", ".aa.", ".aa.", "bbbb"],
+			[".cd.", "..d.", "..d.", "..d."],
+			["....", ".ee.", ".ee.", ".ee."],
+			["....", ".f..", "....", "...."],
+		]},
+		{"name": "Pier", "layers": [
+			["aaa.b", "aaa.b", "....b", "c...b"],
+			[".....", ".dddd", ".....", "f...."],
+			[".eee.", ".eee.", ".....", "....."],
+		]},
+	]},
+	{"pieces": {"a": "2x4", "b": "T", "c": "1x2", "d": "T", "e": "1x2", "f": "2x4"},
+	"pair": [
+		{"name": "Rocket", "layers": [
+			["..aa.", ".baa.", "bbaac", ".baac"],
+			[".ddd.", "..d..", "...e.", "...e."],
+			["..ff.", "..ff.", "..ff.", "..ff."],
+		]},
+		{"name": "Throne", "layers": [
+			["aaaa", "aaaa", "bbb.", ".bcc"],
+			[".ddd", "..d.", "e...", "e..."],
+			["ffff", "ffff", "....", "...."],
+		]},
+	]},
+	{"pieces": {"a": "U", "b": "2x2", "c": "1x3", "d": "2x2", "e": "1x3", "f": "U"},
+	"pair": [
+		{"name": "Fountain", "layers": [
+			["aaaa", "abba", ".bb.", ".ccc"],
+			["e...", "edd.", "edd.", "...."],
+			["....", "f..f", "ffff", "...."],
+		]},
+		{"name": "Archway", "layers": [
+			["aa.bb", ".a.bb", ".a..c", "aa..c", "....c"],
+			[".dd..", ".dd..", ".....", "eee..", "....."],
+			[".ffff", ".f..f", ".....", ".....", "....."],
+		]},
+	]},
+	{"pieces": {"a": "L", "b": "1x2", "c": "2x3", "d": "1x2", "e": "2x3", "f": "L"},
+	"pair": [
+		{"name": "Crane", "layers": [
+			["bcc.", "bcc.", ".cca", "aaaa"],
+			["d...", "d...", ".eee", ".eee"],
+			["..f.", "..f.", "..f.", "..ff"],
+		]},
+		{"name": "Lantern", "layers": [
+			["aaaa", "a.bb", ".ccc", ".ccc"],
+			[".d..", ".dee", "..ee", "..ee"],
+			[".ff.", "..f.", "..f.", "..f."],
+		]},
+	]},
+	{"pieces": {"a": "Z", "b": "2x2", "c": "1x4", "d": "1x4", "e": "Z", "f": "2x2"},
+	"pair": [
+		{"name": "Serpent", "layers": [
+			["aa...", "caabb", "c..bb", "c....", "c...."],
+			["...ff", "...ff", "dddd.", ".....", "....."],
+			[".....", ".ee..", "..ee.", ".....", "....."],
+		]},
+		{"name": "Bridge", "layers": [
+			[".a..bb", "aa..bb", "a.....", "......", "cccc.."],
+			["......", ".dddd.", "......", "ff....", "ff...."],
+			["..ee..", "...ee.", "......", "......", "......"],
+		]},
+	]},
+	{"pieces": {"a": "Corner", "b": "2x4", "c": "1x1", "d": "Corner", "e": "1x1", "f": "2x4"},
+	"pair": [
+		{"name": "Nest", "layers": [
+			["c.....", "bbbba.", "bbbbaa"],
+			["......", "e.dd..", "..d..."],
+			["......", "ffff..", "ffff.."],
+		]},
+		{"name": "Kiosk", "layers": [
+			["aabb", ".abb", "..bb", "c.bb"],
+			["..e.", "....", ".d..", "dd.."],
+			["....", "....", "ffff", "ffff"],
+		]},
+	]},
 ]
 
-var rng := RandomNumberGenerator.new()
-var footprints := {}
-var cell_offsets := {}
+const HIGH := [
+	{"pieces": {"a": "2x4", "b": "2x3", "c": "1x4", "d": "1x2", "e": "2x2", "f": "T", "g": "1x3", "h": "1x1", "i": "Corner",
+		"j": "1x3", "k": "1x2", "l": "1x4", "m": "2x4", "n": "2x3", "o": "2x2", "p": "T", "q": "Corner", "r": "1x1"},
+	"pair": [
+		{"name": "House", "layers": [
+			["aaaaee", "aaaaee", "bbbggg", "bbbddh"],
+			["c.fffk", "c..f.k", "c....i", "cjjjii"],
+			["mmmm.l", "mmmm.l", "nnnool", "nnnool"],
+			[".....r", "ppp...", ".p.qq.", "...q.."],
+		]},
+		{"name": "Spaceship", "layers": [
+			["...aa...", "...aa...", "...aa...", "...aa...", "...bb...", "..dbbee.", "..dbbee."],
+			["...f....", "..fff...", "...kk...", "..jjj...", "ccccllll", ".....ii.", "..gggih."],
+			["........", "...mm...", "...mm...", "...mm...", "...mm...", "..nnnoo.", "..nnnoo."],
+			["........", "...p....", "...pp...", "...p....", "........", "..qq.r..", "...q...."],
+		]},
+	]},
+	{"pieces": {"a": "2x4", "b": "1x4", "c": "U", "d": "2x2", "e": "1x3", "f": "Corner", "g": "L", "h": "Z", "i": "1x2",
+		"j": "2x4", "k": "1x2", "l": "U", "m": "2x2", "n": "1x4", "o": "Z", "p": "L", "q": "1x3", "r": "Corner"},
+	"pair": [
+		{"name": "Robot", "layers": [
+			[".aa.b..", ".aa.b..", ".aa.b..", ".aa.b..", "......."],
+			[".......", ".cccc..", ".c..c..", ".......", "......."],
+			["...e...", ".ddef..", ".ddeff.", ".......", "......."],
+			[".......", ".ggggi.", ".ghh.i.", "...hh..", "......."],
+			[".......", ".jjjjkk", ".jjjj..", ".nnnn..", "......."],
+			[".......", ".llllq.", ".l..lq.", ".oo..q.", "..oo..."],
+			[".......", "..mm...", "..mm...", ".......", "......."],
+			[".......", ".pppp..", ".p.....", ".......", "......."],
+			[".......", ".r.....", ".rr....", ".......", "......."],
+		]},
+		{"name": "Castle", "layers": [
+			["b.aaaadd", "b.aaaadd", "b......e", "b......e", "f.c..c.e", "ffcccc.."],
+			["...hh.jj", "g...hhjj", "g.....jj", "g.....jj", "gg......", "...ii..."],
+			["......mm", "k.nnnnmm", "k.......", "........", "..l..l..", "..llll.."],
+			["p......o", "p.qqq.oo", "p.....o.", "pp......", ".....r..", "....rr.."],
+		]},
+	]},
+]
+
+## The tutorial builds a tiny two-part model with 2 bricks (B03 1x4, B05 2x2), 2 uses each.
+const TUTORIAL := {
+	"pieces": {"a": "1x4", "b": "2x2", "c": "1x4", "d": "2x2"},
+	"T": {"name": "Totem", "layers": [
+		[".a..", ".a..", ".a..", ".a.."],
+		["....", ".bb.", ".bb.", "...."],
+		["....", "cccc", "....", "...."],
+		[".dd.", ".dd.", "....", "...."],
+	]},
+	"P": {"name": "Footbridge", "layers": [
+		["a....", "a..bb", "a..bb", "a...."],
+		[".....", "cccc.", ".....", "....."],
+		[".....", ".dd..", ".dd..", "....."],
+	]},
+}
 
 
 func _initialize() -> void:
-	var bricks: Array = PPConfig.SHELF_BRICKS.map(func(b): return b["id"])
-	for brick in PPConfig.SHELF_BRICKS:
-		var shape: String = brick["shape"]
-		var size := PPConfig.shape_size(shape)
-		footprints[brick["id"]] = size
-		var offsets: Array[Vector2i] = []
-		for z in size.y:
-			for x in size.x:
-				if PPConfig.BRICK_SHAPES[shape][z][x] == "#":
-					offsets.append(Vector2i(z, size.x - 1 - x)) # goal yaw is 90 degrees
-		cell_offsets[brick["id"]] = offsets
+	var errors := []
 	var data := {
-		"version": 3, "seed": SEED, "generated_by": "tools/generate_trials.gd",
-		"bricks": bricks, "techniques": {},
+		"version": 4, "generated_by": "tools/generate_trials.gd",
+		"bricks": PPConfig.SHELF_BRICKS.map(func(b): return b["id"]), "techniques": {},
 	}
 	for bank in 2:
 		var technique: String = ["T", "P"][bank]
-		# Paired layouts request identical bricks in identical order.
-		rng.seed = SEED
-		var order := bricks.duplicate()
-		_shuffle(order)
-		var cell := {"practice": [_trial("%s-PR-01" % technique, "Low", PRACTICE[bank], order, 0, true)],
+		var cell := {"practice": [_trial("%s-PR-01" % technique, "Low", PRACTICE, bank, true, errors)],
 			"Low": [], "High": []}
-		var offset := 3
-		for i in LOW[bank].size():
-			cell["Low"].append(_trial("%s-Low-%02d" % [technique, i + 1], "Low", LOW[bank][i], order, offset, false))
-			offset += 3
-		for i in HIGH[bank].size():
-			cell["High"].append(_trial("%s-High-%02d" % [technique, i + 1], "High", HIGH[bank][i], order, offset, false))
-			offset += 9
+		for i in LOW.size():
+			cell["Low"].append(_trial("%s-Low-%02d" % [technique, i + 1], "Low", LOW[i], bank, false, errors))
+		for i in HIGH.size():
+			cell["High"].append(_trial("%s-High-%02d" % [technique, i + 1], "High", HIGH[i], bank, false, errors))
 		data["techniques"][technique] = cell
+	var tutorial := {}
+	for technique in ["T", "P"]:
+		var model: Dictionary = TUTORIAL[technique].duplicate()
+		model["pieces"] = TUTORIAL["pieces"]
+		var steps := _steps(model, errors)
+		tutorial[technique] = {"pattern": model["name"], "steps": steps}
+	data["tutorial"] = tutorial
+	if not errors.is_empty():
+		for e in errors:
+			push_error(e)
+		quit(1)
+		return
 	var file := FileAccess.open(OUT, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not write %s" % OUT)
@@ -86,116 +206,38 @@ func _initialize() -> void:
 	quit()
 
 
-func _shuffle(items: Array) -> void:
-	for i in range(items.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var item = items[i]
-		items[i] = items[j]
-		items[j] = item
-
-
-func _trial(id: String, clutter: String, pattern: Dictionary, order: Array, offset: int, practice: bool) -> Dictionary:
-	var count := 3 if clutter == "Low" else 9
-	var working := []
-	for i in count:
-		working.append(order[(offset + i) % order.size()])
-	# Introduce the whole working set before reselection, giving parked proxies time to accumulate.
-	var first := working.duplicate()
-	var second := working.duplicate()
-	_shuffle(first)
-	_shuffle(second)
-	if first.back() == second.front():
-		second.push_back(second.pop_front())
-	return {"id": id, "clutter": clutter, "practice": practice, "working_set": working,
-		"pattern": pattern["name"], "steps": _placements(pattern["rows"], first + second)}
-
-
-func _placements(rows: Array, bricks: Array) -> Array:
-	var left := 3
-	var right := 0
-	for row: String in rows:
-		left = mini(left, row.find("#"))
-		right = maxi(right, row.rfind("#"))
-	var steps := []
-	var motif: Array[Vector2i] = []
-	var z_edge := 0
-	for row_index in rows.size():
-		var row: String = rows[row_index]
-		var row_depth := 0
-		var column := 0
-		while column < row.length():
-			if row[column] != "#":
-				column += 1
-				continue
-			var start := column
-			var span := 0
-			var start_step := steps.size()
-			while column < row.length() and row[column] == "#":
-				var brick: String = bricks[start_step + column - start]
-				var studs: Vector2i = footprints[brick]
-				span += studs.y
-				row_depth = maxi(row_depth, studs.x)
-				column += 1
-			# Pack adjacent cells as one row of touching bricks, keeping gaps in the pattern.
-			var centre := 2 * (start + column - 1 - left - right)
-			var x_edge := roundi(centre - span * 0.5)
-			for col in range(start, column):
-				motif.append(Vector2i(col, row_index))
-				var brick: String = bricks[steps.size()]
-				var studs: Vector2i = footprints[brick]
-				steps.append({"brick": brick, "slot": "S%02d" % (steps.size() + 1),
-					"x": x_edge + studs.y * 0.5, "z": z_edge + studs.x * 0.5, "yaw": 90})
-				x_edge += studs.y
-		z_edge += row_depth
-	for step: Dictionary in steps:
-		step["z"] -= z_edge / 2 # integer studs so the centred build stays on the grid
-	assert(steps.size() == bricks.size())
-	_connect_layout(steps, motif)
+func _steps(model: Dictionary, errors: Array) -> Array:
+	var steps := Blueprint.solve(model, errors)
+	for p in Blueprint.validate(steps):
+		errors.append("%s: %s" % [model["name"], p])
+	var half := steps.size() / 2
+	for i in steps.size():
+		var st: Dictionary = steps[i]
+		st.erase("letter")
+		st.erase("shape")
+		st["slot"] = "S%02d" % (i + 1)
+		st["part"] = 1 if i < half else 2
 	return steps
 
 
-## Grow the intended silhouette outwards from its first piece. Each new outline
-## touches existing studs along an edge and stays near its nominal pattern cell.
-## This determines final slots only; the participant still sees the paired task order.
-func _connect_layout(steps: Array, motif: Array[Vector2i]) -> void:
-	var occupied := {}
-	var queue: Array[int] = [0]
-	for index in queue:
-		for other in motif.size():
-			if not queue.has(other) and (motif[index] - motif[other]).length_squared() == 1:
-				queue.append(other)
-	assert(queue.size() == steps.size())
-	for index in queue:
-		var step: Dictionary = steps[index]
-		var size: Vector2i = footprints[step.brick]
-		var offsets: Array = cell_offsets[step.brick]
-		var half := Vector2(size.y, size.x) * 0.5
-		var desired := Vector2(step.x, step.z) - half
-		var best := Vector2i.ZERO
-		var best_cost := INF
-		var edge := PPConfig.BASEPLATE_STUDS / 2
-		for z in range(-edge, edge - size.x + 1):
-			for x in range(-edge, edge - size.y + 1):
-				var corner := Vector2i(x, z)
-				var distance := Vector2(corner).distance_squared_to(desired)
-				if distance >= best_cost:
-					continue
-				var touches := occupied.is_empty()
-				var overlaps := false
-				for offset: Vector2i in offsets:
-					var cell := corner + offset
-					if occupied.has(cell):
-						overlaps = true
-						break
-					for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-						if occupied.has(cell + side):
-							touches = true
-							break
-				if touches and not overlaps:
-					best_cost = distance
-					best = corner
-		assert(best_cost < INF, "No connected slot fits")
-		for offset: Vector2i in offsets:
-			occupied[best + offset] = true
-		step.x = best.x + half.x
-		step.z = best.y + half.y
+func _trial(id: String, clutter: String, group: Dictionary, bank: int, practice: bool, errors: Array) -> Dictionary:
+	var model: Dictionary = group["pair"][bank].duplicate()
+	model["pieces"] = group["pieces"]
+	var steps := _steps(model, errors)
+	var count := 3 if clutter == "Low" else 9
+	var half := steps.size() / 2
+	var first := steps.slice(0, half).map(func(s): return s["brick"])
+	var second := steps.slice(half).map(func(s): return s["brick"])
+	var distinct := {}
+	for b in first:
+		distinct[b] = true
+	if steps.size() != count * 2 or distinct.size() != count:
+		errors.append("%s: part 1 must use %d different bricks once each" % [model["name"], count])
+	var a := first.duplicate()
+	var b := second.duplicate()
+	a.sort()
+	b.sort()
+	if a != b:
+		errors.append("%s: part 2 must reuse exactly the part 1 bricks" % model["name"])
+	return {"id": id, "clutter": clutter, "practice": practice, "working_set": first,
+		"pattern": model["name"], "steps": steps}

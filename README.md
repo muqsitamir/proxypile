@@ -2,19 +2,19 @@
 
 AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-The participant sits in a furnished 20 × 20 m maker loft (timber floor, daylight windows on the left, lounge, workbench and storage around the edges). A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 11 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a furnished 20 × 20 m maker loft (timber floor, daylight windows on the left, lounge, workbench and storage around the edges). A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 5 m away, 20° to the right of the table, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
 
 ```
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
 ```
 
-The shelf holds exactly one piece of each shape. Seven rectangular footprints (1×1 through 1×4 and 2×2 through 2×4) share the shelf with a T, an L, a three-stud corner, a Z and a U. Colour is a secondary cue. Each trial builds a named flat pattern, such as a bridge, hourglass, or rocket. On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
+The shelf holds exactly one piece of each shape. Seven rectangular footprints (1×1 through 1×4 and 2×2 through 2×4) share the shelf with a T, an L, a three-stud corner, a Z and a U. Colour is a secondary cue. Each trial builds a named 3D model, such as a rocket, robot or castle, stacked up to nine bricks high, in **two parts**: part 1 builds the base using each working-set brick once, and part 2 finishes the model with the same bricks again, so every brick has to be reselected (a parked permanent proxy can be reused; a temporary one must be recreated). On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
 
 Two proxy techniques are compared:
 - **Temporary (T)**: a proxy fades out (0.15 s) when released.
 - **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. Moving the handheld baseplate carries the attached brick with it. The attached brick is part of the build and has no pickup interaction. The reusable cyan proxy floats at the original release pose until picked up again. Proxies and the assembly reset between trials or on restart.
 
-These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once before the second pass begins. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
+These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once in part 1 before part 2 reuses it. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
 
 ## Running a session
 
@@ -41,7 +41,7 @@ Everyone completes the same four conditions. The participant number assigns the 
 | C | P03, P07, P11, … | P-Low, P-High \| T-High, T-Low |
 | D | P04, P08, P12, … | P-High, P-Low \| T-Low, T-High |
 
-Each participant assembles 20 different patterns across the two tutorials, two practice builds and 16 timed trials. The tutorials build a Paddle and a Bench. The remaining patterns are assigned in matched pairs: the piece sequence, repeat spacing and required orientation match, and the goal positions form different outlines. Participants 1–4 and 5–8 receive the opposite pattern-to-technique assignments within each order group. This eight-participant cycle repeats. The trial's pattern name and build version are recorded in the rolling results.
+Each participant assembles 20 different models across the two tutorials, two practice builds and 16 timed trials. The tutorials build a small two-part model with 2 bricks (a Totem in T, a Footbridge in P). The remaining models are assigned in matched pairs: the same brick is requested at every step and in the same part, and the two models have different shapes. Every model is drawn layer by layer in `tools/generate_trials.gd`; the generator and the self-test check that each brick rests on the plate or an earlier brick, never overlaps or slides under one, and that part 2 reuses exactly the part 1 bricks. Participants 1–4 and 5–8 receive the opposite pattern-to-technique assignments within each order group. This eight-participant cycle repeats. The trial's pattern name and build version are recorded in the rolling results.
 
 Trial order within a cell is shuffled with a seed from the participant number. The trial contents come from `data/trials.json`.
 
@@ -75,11 +75,11 @@ The menu always reads the controllers, so in hand-tracking mode the experimenter
 | Select / grab | trigger, the index-finger button (press 0.6 / release 0.4); the side grip button is unused | thumb tip to index tip < 2 cm (release > 3 cm) |
 | Confirm | A | A, or a left-hand pinch held 1 s |
 
-The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. Direct hits on a brick’s oriented bounding box take priority. A shelf near miss selects the nearest angular centre within a 7.3 cm allowance, one third of the 22 cm slot spacing (about 0.38° at 11 m). Both techniques use this rule. Parked brick proxies support direct ray hits and touch. Baseplate aim assistance is 3°.
+The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks. Direct hits on a brick’s oriented bounding box take priority. A shelf near miss selects the nearest angular centre within a 7.3 cm allowance, one third of the 22 cm slot spacing (about 0.84° at 5 m). Both techniques use this rule. Parked brick proxies support direct ray hits and touch. Baseplate aim assistance is 3°.
 
 ### Shelf target size
 
-From the nominal seated eye position (1.20 m high), the 12 shelf brick meshes span **0.218° to 0.570°** at eye-to-centre distances of **10.981 m to 11.012 m**. Angular span is the largest angle between rays from the eye to two vertices of the brick mesh. A sampled line-of-sight check against the workshop geometry found every shelf brick unobstructed at that pose. Both working-set sizes therefore use targets that meet both the distance and angular-size criteria under the paper's hard-selection definition. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
+From the nominal seated eye position (1.20 m high), the 12 shelf bricks' pick boxes span **0.54° to 1.26°** at eye-to-centre distances of **4.98 m to 5.04 m**. Angular span is the largest angle between rays from the eye to two corners of the brick's pick box. The self-test checks that no decor blocks the line of sight to any shelf brick from a range of seated head positions. The paper counts a selection as hard when the object appears small (< 8°), is occluded, or is far (≥ 10 m); every shelf target meets the small-angle criterion, while the shelf was moved from 11 m to 5 m (build 0.6.0) to make aiming practical, so the distance criterion no longer applies. [Yang et al., §3](https://www.cs.columbia.edu/~benyang/pdf/yang2025-permanent-proxies.pdf)
 
 ## Logs
 
@@ -137,7 +137,8 @@ Definitions:
 | `scripts/study_ui.gd`, `start_screen.gd`, `experimenter_menu.gd`, `panel.gd` | Label3D panels |
 | `scripts/tutorial.gd` | Tutorial |
 | `scripts/display_mode.gd` | VR / passthrough switch (OpenXR alpha blend + Meta passthrough) |
-| `data/trials.json` | Generated trials (do not edit by hand) |
+| `data/trials.json` | Generated trials and tutorial models (do not edit by hand) |
+| `scripts/blueprint.gd` | Turns layer-by-layer drawings of a model into placement steps and checks they can be built in order |
 
 ## Tools
 
@@ -145,7 +146,7 @@ Definitions:
 | --- | --- |
 | `tools/check.sh` | Headless import + a 300-frame run of the main scene; prints script errors |
 | `Godot --headless --path . --xr-mode off --script res://tools/selftest.gd` | Logic self-test: ray picking and the < 8° size check, proxy mapping, T/P modes, hand pinch, step runner, tutorial, logging, menu |
-| `Godot --headless --path . --xr-mode off --script res://tools/generate_trials.gd` | Regenerates `data/trials.json` (fixed seed `20261125`) |
+| `Godot --headless --path . --xr-mode off --script res://tools/generate_trials.gd` | Regenerates `data/trials.json` from the models drawn in the script |
 | `Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=60 setup=halos` | Desktop screenshot from any viewpoint (`setup`: `slots`, `halos`, `proxies`, `tutorial`, `ready`, `step`, `break`, `menu`) |
 | `tools/deploy.sh` | Exports the debug APK, installs it on the Quest, launches it and prints the Godot log |
 | `tools/pull_logs.sh` | Copies all session logs from the Quest into `sessions_from_quest/` |
