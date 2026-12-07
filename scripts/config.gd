@@ -23,7 +23,7 @@ const BASEPLATE_STUDS := 16
 # --- Layout (seat at the world origin, participant faces -Z) ---
 const ROOM_SIZE := 20.0
 const ROOM_CENTER := Vector3(0.0, 0.0, -1.5)
-const ROOM_HEIGHT := 3.0
+const ROOM_HEIGHT := 4.2
 const TABLE_DISTANCE := 3.0
 const TABLE_TOP := 0.75
 const TABLE_SIZE := Vector2(1.0, 0.7)

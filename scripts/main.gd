@@ -290,6 +290,9 @@ func debug_setup(what: String) -> void:
 			_menu_labels()
 			menu.open(camera.global_transform)
 			_update_proxy_activity()
+	if what in ["halos", "proxies", "slots"]:
+		start_screen.dismiss()
+		proxies.active = true
 	var preview_goal := House.goal_transform({"x": 1, "z": 3, "yaw": 90})
 	if what == "halos":
 		var w := workshop

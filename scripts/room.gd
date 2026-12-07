@@ -1,9 +1,10 @@
 class_name Room
 extends Node3D
-## Builds the plain 20 x 20 m workshop: room shell, build table and parts shelf.
+## Builds the 20 x 20 m workshop: room shell, build table and parts shelf.
 ## The shell (floor, walls, ceiling) is hidden in passthrough; table and shelf stay.
 
 var shell: Node3D
+var decor: Decor
 var table: Node3D
 var shelf: Node3D
 ## Where the baseplate sits (world transform of the table top centre).
@@ -22,23 +23,10 @@ func _build_shell() -> void:
 	shell = Node3D.new()
 	shell.name = "Shell"
 	add_child(shell)
-	var s := PPConfig.ROOM_SIZE
-	var h := PPConfig.ROOM_HEIGHT
-	var c := PPConfig.ROOM_CENTER
-	var floor_mat := MeshUtil.flat_material(Color(0.36, 0.37, 0.39))
-	var wall_mat := MeshUtil.flat_material(Color(0.72, 0.72, 0.7))
-	var ceil_mat := MeshUtil.flat_material(Color(0.8, 0.8, 0.8), true)
-	MeshUtil.box(shell, Vector3(s, 0.02, s), c + Vector3(0, -0.01, 0), floor_mat, "Floor")
-	MeshUtil.box(shell, Vector3(s, 0.02, s), c + Vector3(0, h + 0.01, 0), ceil_mat, "Ceiling")
-	MeshUtil.box(shell, Vector3(s, h, 0.02), c + Vector3(0, h / 2, -s / 2), wall_mat, "WallFront")
-	MeshUtil.box(shell, Vector3(s, h, 0.02), c + Vector3(0, h / 2, s / 2), wall_mat, "WallBack")
-	MeshUtil.box(shell, Vector3(0.02, h, s), c + Vector3(-s / 2, h / 2, 0), wall_mat, "WallLeft")
-	MeshUtil.box(shell, Vector3(0.02, h, s), c + Vector3(s / 2, h / 2, 0), wall_mat, "WallRight")
-	# A darker skirting line helps judge distance in VR.
-	var skirt := MeshUtil.flat_material(Color(0.25, 0.25, 0.27))
-	MeshUtil.box(shell, Vector3(s, 0.12, 0.03), c + Vector3(0, 0.06, -s / 2 + 0.02), skirt, "SkirtFront")
-	MeshUtil.box(shell, Vector3(0.03, 0.12, s), c + Vector3(-s / 2 + 0.02, 0.06, 0), skirt, "SkirtLeft")
-	MeshUtil.box(shell, Vector3(0.03, 0.12, s), c + Vector3(s / 2 - 0.02, 0.06, 0), skirt, "SkirtRight")
+	# Floor, walls, ceiling and furnishings (see decor.gd for the study constraints it keeps).
+	decor = Decor.new()
+	decor.name = "Decor"
+	shell.add_child(decor)
 
 
 func _build_table() -> void:

@@ -227,6 +227,37 @@ func _run() -> void:
 	for i in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
 		var gap := w.bricks[i].world_bounds_center().lerp(w.bricks[i + 1].world_bounds_center(), 0.5)
 		check(ray.pick(eye, eye.direction_to(gap)) == null, "aim between adjacent shelf bricks misses")
+	# --- Decor never blocks the task: shelf bricks, baseplate and panels stay in clear view
+	# from anywhere a seated head might be, and the space around the seat stays empty.
+	var decor: Decor = w.room.decor
+	check(decor.blockers.size() > 50, "decor records its solid pieces")
+	var targets: Array[Vector3] = []
+	for b in w.bricks:
+		targets.append(b.world_bounds_center())
+	var plate_c := w.house.global_position
+	var half_plate := PPConfig.BASEPLATE_STUDS * PPConfig.STUD_PITCH / 2.0
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			targets.append(plate_c + Vector3(sx * half_plate, 0.0, sz * half_plate))
+	for panel: Panel3D in [main.ui.status, main.ui.prompt]:
+		for cx in [-0.5, 0.5]:
+			for cy in [-0.5, 0.5]:
+				targets.append(panel.global_transform * Vector3(cx * panel.size.x, cy * panel.size.y, 0.0))
+	var heads: Array[Vector3] = [eye]
+	for hx in [-0.3, 0.3]:
+		for hy in [1.0, 1.45]:
+			for hz in [-0.25, 0.25]:
+				heads.append(Vector3(hx, hy, hz))
+	var blocked := []
+	for head in heads:
+		for t in targets:
+			for box in decor.blockers:
+				if box.intersects_segment(head, t) != null:
+					blocked.append([head, t, box])
+	check(blocked.is_empty(), "decor leaves the shelf, baseplate and panels in clear view %s" % [blocked.slice(0, 3)])
+	var seat_zone := AABB(Vector3(-2.0, 0.0, -2.2), Vector3(4.0, 2.6, 4.2))
+	var crowding := decor.blockers.filter(func(box: AABB) -> bool: return box.intersects(seat_zone))
+	check(crowding.is_empty(), "decor keeps 2 m clear around the seat %s" % [crowding.slice(0, 3)])
 	var b0: Brick = w.bricks[0]
 	var d0 := (b0.world_bounds_center() - eye).normalized()
 	var off := d0.rotated(Vector3.UP, deg_to_rad(6.0))

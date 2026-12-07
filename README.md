@@ -2,7 +2,7 @@
 
 AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
 
-The participant sits in a plain 20 × 20 m workshop. A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 11 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a furnished 20 × 20 m maker loft (timber floor, daylight windows on the left, lounge, workbench and storage around the edges). A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 11 m away, front-right, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
 
 ```
 real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
@@ -125,6 +125,7 @@ Definitions:
 | `scripts/config.gd` | **All study constants**: acceptance zone, scale, layout, proxy settings, colours, brick set, order groups |
 | `scripts/main.gd` | Entry point: XR session, builds everything, routes A / menu input |
 | `scripts/workshop.gd`, `room.gd`, `house.gd` | Room shell, table, shelf, baseplate and attached placements |
+| `scripts/decor.gd`, `mesh_batch.gd` | The room's look: floor, walls, windows, ceiling and furniture, merged into two static meshes. The self-test fails if any piece blocks the shelf, baseplate or panels, or stands within 2 m of the seat |
 | `scripts/brick.gd`, `scenes/brick.tscn`, `block_mesh.gd` | Procedural bricks (box + cylinder studs) with `shape` and `color_name` exports |
 | `shaders/outline.gdshader`, `scripts/halo.gd` | Halo: back-face box shell with a constant on-screen width |
 | `shaders/ghost.gdshader`, `scripts/ghost.gd` | Pulsing ghost at the goal pose |
