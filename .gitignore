@@ -21,3 +21,6 @@ Thumbs.db
 
 # Logs pulled from the headset
 sessions_from_quest/
+
+# Local Godot editor copies
+*.app/

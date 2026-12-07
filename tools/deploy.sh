@@ -2,7 +2,7 @@
 # Export the debug APK, install it on the connected Quest and launch it.
 # Then print the Godot log lines (errors, warnings, ProxyPile lines).
 cd "${0:A:h}/.."
-G=${GODOT:-$HOME/Godot/Godot_mono.app/Contents/MacOS/Godot}
+G=${GODOT:-$PWD/Godot.app/Contents/MacOS/Godot}
 ADB=${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}
 mkdir -p build
 $G --headless --path . --export-debug "Meta Quest 3S" build/ProxyPile.apk > build/export.log 2>&1
