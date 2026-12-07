@@ -46,12 +46,20 @@ func _init() -> void:
 	visible = false
 
 
-## Show a ghost of `p_shape` at `xform` (in the parent's space).
+## Show a ghost of brick shape `p_shape` at `xform` (in the parent's space).
 func show_at(p_shape: String, xform: Transform3D) -> void:
 	if p_shape != shape:
 		shape = p_shape
-		body.mesh = Brick.mesh_for(shape)
-		halo.fit(body.mesh.get_aabb(), body.mesh)
+		show_mesh(Brick.mesh_for(shape), xform)
+		return
+	show_mesh(body.mesh, xform)
+
+
+## Show a ghost of any mesh at `xform` (in the parent's space).
+func show_mesh(mesh: Mesh, xform: Transform3D) -> void:
+	if mesh != body.mesh:
+		body.mesh = mesh
+		halo.fit(mesh.get_aabb(), mesh)
 	transform = xform
 	visible = true
 	_place_beam()

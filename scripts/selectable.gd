@@ -15,6 +15,10 @@ var halo: Halo
 var local_bounds := AABB()
 var task_halo := Color(0, 0, 0, 0)
 var hovered := false
+## True for the reference object held in the non-preferred hand (baseplate, cauldron).
+var is_anchor := false
+## Ray aim assistance: a near miss within this distance of the centre still selects.
+var assist_radius := PPConfig.SHELF_ASSIST_RADIUS_M
 
 
 func add_part(mesh: Mesh, xform: Transform3D, material: Material, part_name := "Part") -> MeshInstance3D:
@@ -44,6 +48,21 @@ func update_bounds(outline: Mesh = null) -> void:
 		halo = Halo.new()
 		add_child(halo)
 	halo.fit(halo_bounds(), outline)
+
+
+## Meshes a proxy copies. Defaults to `parts`.
+func proxy_parts() -> Array[MeshInstance3D]:
+	return parts
+
+
+## Mesh whose silhouette the proxy halo follows; null draws a box.
+func outline_mesh() -> Mesh:
+	return null
+
+
+## Local point placed at the hold position when a proxy is created.
+func hold_anchor() -> Vector3:
+	return bounds_center
 
 
 ## Box the halo is drawn around. Defaults to the whole object.

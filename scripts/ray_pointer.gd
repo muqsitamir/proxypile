@@ -1,6 +1,6 @@
 class_name RayPointer
 extends Node3D
-## Direct hits take priority. Shelf brick aim assistance scales with ray distance.
+## Direct hits take priority. Aim assistance for far objects scales with ray distance.
 
 signal hover_changed(target: Node3D)
 
@@ -101,14 +101,14 @@ func pick(o: Vector3, dir: Vector3) -> Node3D:
 			if depth < nearest:
 				best = c
 				nearest = depth
-		elif c is Brick or source is House:
+		elif c is Selectable or source.is_anchor:
 			var v: Vector3 = c.call("world_bounds_center") - o
 			var distance := v.length()
 			if v.dot(dir) <= 0.0 or distance > PPConfig.RAY_LENGTH:
 				continue
 			var angle := v.angle_to(dir)
-			var allowance := atan(PPConfig.SHELF_ASSIST_RADIUS_M / distance)
-			if source is House:
+			var allowance := atan(source.assist_radius / distance)
+			if source.is_anchor:
 				angle = maxf(0.0, angle - atan(float(c.call("world_bounds_radius")) / distance))
 				allowance = deg_to_rad(PPConfig.ANCHOR_CONE_DEG)
 			if angle <= allowance and angle < best_angle:

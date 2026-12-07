@@ -16,6 +16,28 @@ Two proxy techniques are compared:
 
 These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once in part 1 before part 2 reuses it. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
 
+## Potion lab pilot (current start scene)
+
+The app now starts in `scenes/potion_lab.tscn`, a short pilot. The full study and its tutorial (`scenes/main.tscn`) are unchanged; set `run/main_scene` back to it in `project.godot` to run the study.
+
+The participant sits in a stone potion lab at night. An iron cauldron bubbles over a fire 2 m ahead. Behind it, an apothecary cabinet 3.5 m away holds 18 bottles: nine bottle shapes, each in two liquids, so every bottle looks small (about 2–3°) and has a lookalike. Both potions are brewed by pouring:
+
+1. Non-preferred hand: point at the cauldron and pull the trigger. A mini cauldron appears in that hand (yellow).
+2. Preferred hand: point at the bottle glowing red and pull the trigger. A mini bottle appears (red).
+3. Tip the mini bottle into the white outline on the mini cauldron. The real bottle tips over the real cauldron in the same way.
+4. When the outline turns blue (mouth within 30 mm, bottle axis within 20°), let go. The bottle pours, the brew changes colour and the bottle floats home.
+
+The rule for real objects is the same in both techniques: **a bottle leaves the cabinet only while its mini copy is held**. Let go and it floats back, poured or not. The techniques differ only in what happens to the mini copy:
+
+- **Temporary**: the mini copy vanishes on release. The next time that bottle is needed, the participant points at it in the cabinet again.
+- **Permanent**: the mini copy stays floating where it was released, with a cyan outline and an arc to its real object. To use it again, the participant grabs it by hand (touch) or points at it or its real bottle, and it flies back to the hand. The mini cauldron can also be parked and still works as the reference.
+
+Each potion is 5 pours over 3 bottles in the order A B A C B, so steps 3 and 5 reuse a bottle. With permanent copies those reuse steps need no trip back to the cabinet; with temporary ones they do. Potion 1 (Giggle Tonic) uses temporary copies and potion 2 (Dragon's Breath) uses permanent copies. Its pour spots mirror potion 1's, so the two parts are equally hard. A recipe scroll on the left tracks progress and gives a hint for the next action. Finished potions fly to a trophy stand on the right.
+
+Controls: **A** continues on the cards, **B** on the first card switches to left-handed. Each run writes `user://potion_logs/pilot_<time>.json` (on the Quest: `/sdcard/Android/data/org.proxypile.app/files/potion_logs/`). The file holds every proxy event, plus one record per pour: time, time to first move the bottle, far selections (ray creates), touch regrabs, fly-back regrabs, wrong bottles, missed releases, whether the bottle was a reuse, and final pose error. A summary per potion splits time into first-use and reuse steps.
+
+Code: `scripts/potion/` (`potion_lab.gd` runs the pilot and is the world for `ProxyManager`; `potion_data.gd` holds the bottles, recipes and pour spots; `cauldron.gd`, `ingredient.gd`, `lab_room.gd`, `lab_sounds.gd`, `potion_log.gd`, `lab_main.gd`). `ProxyManager` no longer depends on the brick workshop: any scene with an `anchor`, `target_candidates()`, `ghost` and `on_proxy_released()` can use it. Self-test: `Godot --headless --path . --xr-mode off --script res://tools/lab_selftest.gd`.
+
 ## Running a session
 
 1. Put the headset on the participant, who is seated, facing the table. Launch **ProxyPile** (Library → Unknown Sources).

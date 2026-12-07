@@ -1,17 +1,22 @@
 class_name ProxyManager
 extends Node3D
 ## Far selection and proxy manipulation.
-## The non-preferred hand's ray selects the baseplate; the preferred hand's ray selects bricks.
+## The non-preferred hand's ray selects the anchor (baseplate, cauldron); the preferred hand's
+## ray selects targets (bricks, bottles).
 ## Pressing the trigger (or pinching) on a hovered far object creates its proxy in that hand.
-## While a brick proxy is held and a baseplate proxy exists, the real brick follows:
-##   brick = baseplate * (baseplate_proxy^-1 * brick_proxy)
+## While a target proxy is held and an anchor proxy exists, the real target follows:
+##   target = anchor * (anchor_proxy^-1 * target_proxy)
+##
+## `world` is the scene being manipulated. It provides:
+##   anchor: Selectable, target_candidates() -> Array[Node3D], ghost: Ghost (or null),
+##   on_proxy_released(obj: Selectable) and, for bricks, house.place_brick().
 
 ## The path identifies a shelf ray, parked ray or direct touch.
 signal proxy_event(event: String, object_id: String, hand: String, path: String)
 ## Trigger pressed while pointing at an object that belongs to the other hand.
 signal wrong_hand(hand: String, object_id: String)
 
-var workshop: Workshop
+var world: Node
 var hands := {} # "left"/"right" -> HandInput
 var rays := {}  # "left"/"right" -> RayPointer
 var preferred_hand := "right"
@@ -26,8 +31,8 @@ var active := true
 var halo_rule: Callable = default_halo
 
 
-func setup(p_workshop: Workshop, left: HandInput, right: HandInput) -> void:
-	workshop = p_workshop
+func setup(p_world: Node, left: HandInput, right: HandInput) -> void:
+	world = p_world
 	hands = {"left": left, "right": right}
 	for h in hands:
 		var ray := RayPointer.new()
@@ -44,7 +49,7 @@ func setup(p_workshop: Workshop, left: HandInput, right: HandInput) -> void:
 
 func set_preferred_hand(h: String) -> void:
 	preferred_hand = h
-	rays[preferred_hand].candidates = _brick_candidates
+	rays[preferred_hand].candidates = _target_candidates
 	rays[other_hand()].candidates = _anchor_candidates
 
 
@@ -54,11 +59,11 @@ func set_mode(m: String) -> void:
 	mode = m
 
 
-## Parked = cyan; baseplate = yellow; anything else neutral.
+## Parked = cyan; anchor = yellow; anything else neutral.
 func default_halo(p: Proxy) -> Color:
 	if p.state == Proxy.State.PARKED:
 		return PPConfig.HALO_PARKED
-	if p.source is House:
+	if p.source.is_anchor:
 		return PPConfig.HALO_ANCHOR
 	return PPConfig.HALO_PROXY
 
@@ -69,11 +74,15 @@ func other_hand() -> String:
 
 ## Which hand may hold a proxy of this object.
 func hand_for(obj: Selectable) -> String:
-	return other_hand() if obj is House else preferred_hand
+	return other_hand() if obj.is_anchor else preferred_hand
+
+
+func anchor_proxy() -> Proxy:
+	return proxy_for(world.anchor)
 
 
 func house_proxy() -> Proxy:
-	return proxy_for(workshop.house)
+	return anchor_proxy()
 
 
 func proxy_for(obj: Selectable) -> Proxy:
@@ -92,23 +101,20 @@ func standing_count() -> int:
 	return proxies.filter(func(p: Proxy): return p.state == Proxy.State.PARKED).size()
 
 
-func _brick_candidates() -> Array:
-	var out: Array[Node3D] = []
-	for brick in workshop.bricks:
-		if brick.visible:
-			out.append(brick)
+func _target_candidates() -> Array:
+	var out: Array = world.target_candidates()
 	out.append_array(_parked_proxies(false))
 	return out
 
 
 func _anchor_candidates() -> Array:
-	var out: Array = [workshop.house]
+	var out: Array = [world.anchor]
 	out.append_array(_parked_proxies(true))
 	return out
 
 
-func _parked_proxies(house: bool) -> Array:
-	return proxies.filter(func(p: Proxy): return p.state == Proxy.State.PARKED and (p.source is House) == house)
+func _parked_proxies(anchor: bool) -> Array:
+	return proxies.filter(func(p: Proxy): return p.state == Proxy.State.PARKED and p.source.is_anchor == anchor)
 
 
 func _on_hover(t: Node3D, hand: String) -> void:
@@ -204,7 +210,7 @@ func _on_grab_ended(hand: String) -> void:
 	if input.is_tracking() and p.state == Proxy.State.HELD:
 		p.global_transform = input.grab_transform() * p.grab_offset
 		if active:
-			_drive_bricks()
+			_drive_targets()
 	held[hand] = null
 	(rays[hand] as RayPointer).enabled = true
 	p.hand = ""
@@ -215,8 +221,7 @@ func _on_grab_ended(hand: String) -> void:
 		_fade_out(p)
 	proxy_event.emit("release", p.source.object_id, hand, "")
 	# Release ends the world preview. The proxy itself keeps its parked pose in P mode.
-	if p.source is Brick:
-		(p.source as Brick).reset_home()
+	world.on_proxy_released(p.source)
 
 
 func _fade_out(p: Proxy) -> void:
@@ -248,19 +253,19 @@ func clear_all() -> void:
 
 
 func commit_placement(brick: Brick, pose: Transform3D) -> void:
-	var placed := workshop.house.place_brick(brick, pose)
+	var placed: MeshInstance3D = world.house.place_brick(brick, pose)
 	var anchor := house_proxy()
 	if anchor != null:
 		anchor.mirror_part(placed)
 
 
 ## Where a proxy of `obj` is held relative to the grip (see PPConfig.*_HOLD_OFFSET).
-## Brick: just ahead of the grip. Baseplate: like a tray, forward and toward the other hand,
-## so the brick hand can work above it without the hands colliding.
+## Target: just ahead of the grip. Anchor: like a tray, forward and toward the other hand,
+## so the target hand can work above it without the hands colliding.
 func _hold_point(input: HandInput, obj: Selectable) -> Vector3:
 	var g := input.grab_transform()
 	var fwd := -g.basis.z.normalized()
-	if not (obj is House):
+	if not obj.is_anchor:
 		return g.origin + fwd * PPConfig.BRICK_HOLD_OFFSET
 	var o: Vector3 = PPConfig.BASEPLATE_HOLD_OFFSET
 	var flat := Vector3(fwd.x, 0.0, fwd.z)
@@ -300,21 +305,29 @@ func _process(delta: float) -> void:
 				p.state = Proxy.State.HELD
 		else:
 			p.global_transform = target
-	_drive_bricks()
+	_drive_targets()
 	for p in proxies:
 		if p.state != Proxy.State.FADING:
 			p.set_halo(halo_rule.call(p))
 		p.update_arc()
-		p.sync_ghost(workshop.ghost)
+		p.sync_ghost(world.ghost)
 
 
-## Real brick = baseplate * (baseplate_proxy^-1 * brick_proxy), for the held brick proxy.
-func _drive_bricks() -> void:
-	var hp := house_proxy()
+## The target whose proxy is in the preferred hand and currently moves the real object, or null.
+func driven_target() -> Selectable:
 	var bp: Proxy = held[preferred_hand]
-	if hp == null or bp == null or bp.source is House or bp.state == Proxy.State.FLYING:
+	if anchor_proxy() == null or bp == null or bp.source.is_anchor or bp.state == Proxy.State.FLYING:
+		return null
+	return bp.source
+
+
+## Real target = anchor * (anchor_proxy^-1 * target_proxy), for the held target proxy.
+func _drive_targets() -> void:
+	if driven_target() == null:
 		return
+	var hp := anchor_proxy()
+	var bp: Proxy = held[preferred_hand]
 	var rel := hp.global_transform.affine_inverse() * bp.global_transform
-	var xf := workshop.house.global_transform * rel
+	var xf: Transform3D = world.anchor.global_transform * rel
 	xf.basis = xf.basis.orthonormalized()
 	bp.source.global_transform = xf

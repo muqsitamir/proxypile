@@ -2,7 +2,7 @@ class_name PPConfig
 extends RefCounted
 ## All study constants live here so they can be changed in one place.
 
-const BUILD_VERSION := "0.6.0"
+const BUILD_VERSION := "0.7.0"
 
 # --- Acceptance zone (step ends when the brick proxy is released inside it) ---
 const ACCEPT_POS_MM := 20.0

@@ -12,8 +12,8 @@ config_version=5
 
 config/name="ProxyPile"
 config/description="ProxyPile: AR/VR research project for Meta Quest 3S."
-config/version="0.6.0"
-run/main_scene="res://scenes/main.tscn"
+config/version="0.7.0"
+run/main_scene="res://scenes/potion_lab.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 

@@ -1,6 +1,6 @@
 extends Node3D
 ## Desktop screenshot helper (not part of the study).
-## Usage: Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=40 [setup=name]
+## Usage: Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=40 [setup=name] [scene=res://scenes/potion_lab.tscn]
 
 var _args := {}
 
@@ -10,7 +10,7 @@ func _ready() -> void:
 		var kv := a.split("=", true, 1)
 		if kv.size() == 2:
 			_args[kv[0]] = kv[1]
-	var main: Node3D = load("res://scenes/main.tscn").instantiate()
+	var main: Node3D = load(_args.get("scene", "res://scenes/main.tscn")).instantiate()
 	add_child(main)
 	var cam := Camera3D.new()
 	cam.fov = float(_args.get("fov", "60"))

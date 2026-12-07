@@ -8,6 +8,7 @@ var placed_parts: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	object_id = "baseplate"
+	is_anchor = true
 	var n := PPConfig.BASEPLATE_STUDS
 	add_part(BlockMesh.get_block(Vector2i(n, n), PPConfig.PLATE_HEIGHT),
 		Transform3D(Basis.IDENTITY, Vector3(0, -PPConfig.PLATE_HEIGHT, 0)),
@@ -22,6 +23,17 @@ static func goal_transform(step: Dictionary) -> Transform3D:
 	var height := float(step.get("layer", 0)) * PPConfig.BRICK_HEIGHT
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(step["yaw"]))),
 		position_studs * PPConfig.STUD_PITCH + Vector3(0.0, height, 0.0))
+
+
+func proxy_parts() -> Array[MeshInstance3D]:
+	var out := parts.duplicate()
+	out.append_array(placed_parts)
+	return out
+
+
+## Held like a tray by the baseplate's centre.
+func hold_anchor() -> Vector3:
+	return halo_bounds().get_center()
 
 
 func place_brick(brick: Brick, pose: Transform3D) -> MeshInstance3D:

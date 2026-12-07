@@ -13,8 +13,9 @@ var hand := ""
 var grab_offset := Transform3D.IDENTITY
 var halo: Halo
 var arc: ProxyArc
-var ghost: Ghost # house proxy only: mirrors the current world ghost
+var ghost: Ghost # anchor proxy only: mirrors the current world ghost
 var _materials: Array[StandardMaterial3D] = []
+var _material_sources: Array[MeshInstance3D] = []
 var _opacity := 1.0
 var _fly_from := Transform3D.IDENTITY
 var _fly_t := 0.0
@@ -27,16 +28,14 @@ func _init() -> void:
 func build(p_source: Selectable) -> void:
 	source = p_source
 	name = "Proxy_" + source.object_id
-	for p in source.parts:
+	for p in source.proxy_parts():
 		mirror_part(p)
 	halo = Halo.new()
 	add_child(halo)
-	halo.fit(source.halo_bounds(), (source as Brick).mesh_instance.mesh if source is Brick else null)
+	halo.fit(source.halo_bounds(), source.outline_mesh())
 	arc = ProxyArc.new()
 	add_child(arc)
-	if source is House:
-		for part in (source as House).placed_parts:
-			mirror_part(part)
+	if source.is_anchor:
 		ghost = Ghost.new()
 		add_child(ghost)
 	set_opacity(1.0)
@@ -54,13 +53,23 @@ func mirror_part(part: MeshInstance3D) -> void:
 	material.next_pass = null
 	mi.material_override = material
 	_materials.append(material)
+	_material_sources.append(part)
 	add_child(mi)
 
 
-## Local point that is placed at the hold position: the baseplate's centre for the house
-## (so it is held like a tray), the bounds centre for a brick.
+## Copy colour changes of the source (such as a cauldron's brew) onto this copy.
+func sync_colors() -> void:
+	for i in _materials.size():
+		var src := _material_sources[i].material_override as StandardMaterial3D
+		if src == null:
+			continue
+		_materials[i].albedo_color = Color(src.albedo_color, _materials[i].albedo_color.a)
+		_materials[i].emission = src.emission
+
+
+## Local point that is placed at the hold position (see Selectable.hold_anchor).
 func hold_anchor() -> Vector3:
-	return source.halo_bounds().get_center() if source is House else source.bounds_center
+	return source.hold_anchor()
 
 
 ## Scaled copy of the source's world orientation (the house is level), with hold_anchor() at `point`.
@@ -116,11 +125,11 @@ func update_arc() -> void:
 	arc.update_arc(world_bounds_center(), source.world_bounds_center())
 
 
-## Mirror the world ghost (child of the house) onto the house proxy.
+## Mirror the world ghost (child of the anchor) onto the anchor proxy.
 func sync_ghost(world_ghost: Ghost) -> void:
-	if ghost == null:
+	if ghost == null or world_ghost == null:
 		return
 	if world_ghost.visible:
-		ghost.show_at(world_ghost.shape, world_ghost.transform)
+		ghost.show_mesh(world_ghost.body.mesh, world_ghost.transform)
 	else:
 		ghost.hide_ghost()

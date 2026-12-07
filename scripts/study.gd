@@ -312,7 +312,7 @@ func _check_selection_done() -> void:
 func _proxy_halo(p: Proxy) -> Color:
 	if p.state == Proxy.State.PARKED:
 		return PPConfig.HALO_PARKED
-	if p.source is House:
+	if p.source.is_anchor:
 		return PPConfig.HALO_ANCHOR
 	if state in [State.STEP, State.STEP_DONE, State.TUTORIAL] and p.source == target:
 		return PPConfig.HALO_IN_ZONE if in_zone else PPConfig.HALO_TARGET

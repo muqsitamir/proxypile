@@ -51,6 +51,29 @@ func _spawn_shelf_bricks() -> void:
 		bricks_by_id[b.object_id] = b
 
 
+# --- World interface used by ProxyManager ---
+
+## The reference object (non-preferred hand).
+var anchor: Selectable:
+	get:
+		return house
+
+
+## Far objects the preferred hand can select (parked proxies are added by the manager).
+func target_candidates() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for brick in bricks:
+		if brick.visible:
+			out.append(brick)
+	return out
+
+
+## Release ends the world preview; the proxy itself may stay parked.
+func on_proxy_released(obj: Selectable) -> void:
+	if obj is Brick:
+		(obj as Brick).reset_home()
+
+
 func reset_bricks() -> void:
 	for b in bricks:
 		b.reset_home()

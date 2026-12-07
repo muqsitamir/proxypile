@@ -137,6 +137,67 @@ func disc(xf: Transform3D, r: float, color: Color, seg := 10) -> void:
 			n, color, color, color)
 
 
+## Surface of revolution around xf's Y axis. `profile` holds Vector2(radius, height) points,
+## `colors` one colour per point. Normals are smoothed along the profile and around the axis;
+## repeat a point with a new colour to get a crisp colour band.
+func lathe(xf: Transform3D, profile: Array, colors: Array, seg := 12, block := true, phase := 0.0) -> void:
+	var n := profile.size()
+	var pn: Array[Vector2] = [] # outward normal in (r, y) at each point
+	for i in n:
+		var a: Vector2 = profile[maxi(i - 1, 0)]
+		var b: Vector2 = profile[mini(i + 1, n - 1)]
+		var t := b - a
+		if t.length() < 1e-6:
+			t = (profile[mini(i + 2, n - 1)] as Vector2) - (profile[maxi(i - 2, 0)] as Vector2)
+		pn.append(Vector2(t.y, -t.x).normalized() if t.length() > 1e-6 else Vector2(0, 1))
+	var rmax := 0.0
+	var ymax := 0.0
+	for i in n - 1:
+		var p0: Vector2 = profile[i]
+		var p1: Vector2 = profile[i + 1]
+		rmax = maxf(rmax, maxf(p0.x, p1.x))
+		ymax = maxf(ymax, maxf(p0.y, p1.y))
+		if p0.is_equal_approx(p1):
+			continue
+		for k in seg:
+			var a0 := phase + TAU * k / seg
+			var a1 := phase + TAU * (k + 1) / seg
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var v := [xf * (d0 * p0.x + Vector3.UP * p0.y), xf * (d1 * p0.x + Vector3.UP * p0.y),
+				xf * (d1 * p1.x + Vector3.UP * p1.y), xf * (d0 * p1.x + Vector3.UP * p1.y)]
+			var nn := [d0 * pn[i].x + Vector3.UP * pn[i].y, d1 * pn[i].x + Vector3.UP * pn[i].y,
+				d1 * pn[i + 1].x + Vector3.UP * pn[i + 1].y, d0 * pn[i + 1].x + Vector3.UP * pn[i + 1].y]
+			for m in 4:
+				nn[m] = (xf.basis * (nn[m] as Vector3)).normalized()
+			var c := [colors[i], colors[i], colors[i + 1], colors[i + 1]]
+			_tri_n(v[0], v[1], v[2], nn[0], nn[1], nn[2], c[0], c[1], c[2])
+			_tri_n(v[0], v[2], v[3], nn[0], nn[2], nn[3], c[0], c[2], c[3])
+	if block:
+		blockers.append(xf * AABB(Vector3(-rmax, 0, -rmax), Vector3(2 * rmax, ymax, 2 * rmax)))
+
+
+## Triangle with per-vertex normals; winding follows their average.
+func _tri_n(p: Vector3, q: Vector3, r: Vector3, np: Vector3, nq: Vector3, nr: Vector3,
+		cp: Color, cq: Color, cr: Color) -> void:
+	var face := (q - p).cross(r - p)
+	if face.length_squared() < 1e-14:
+		return
+	if face.dot(np + nq + nr) > 0.0:
+		var t := q; q = r; r = t
+		var tn := nq; nq = nr; nr = tn
+		var tc := cq; cq = cr; cr = tc
+	st.set_normal(np); st.set_color(cp); st.add_vertex(p)
+	st.set_normal(nq); st.set_color(cq); st.add_vertex(q)
+	st.set_normal(nr); st.set_color(cr); st.add_vertex(r)
+	_count += 1
+
+
+## The batch as a standalone mesh (for objects that move, such as bottles).
+func to_mesh() -> ArrayMesh:
+	return st.commit()
+
+
 func is_empty() -> bool:
 	return _count == 0
 

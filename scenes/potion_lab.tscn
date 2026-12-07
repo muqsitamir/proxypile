@@ -1,0 +1,77 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/potion/lab_main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/controller.gd" id="2_ctrl"]
+[ext_resource type="Script" path="res://scripts/hand_joints.gd" id="3_hand"]
+
+[sub_resource type="Environment" id="Env_1"]
+background_mode = 1
+background_color = Color(0.05, 0.05, 0.08, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.62, 0.55, 1)
+ambient_light_energy = 0.6
+tonemap_mode = 0
+
+[sub_resource type="BoxMesh" id="Controller_mesh"]
+size = Vector3(0.035, 0.03, 0.1)
+
+[sub_resource type="StandardMaterial3D" id="Controller_mat"]
+shading_mode = 0
+albedo_color = Color(0.85, 0.85, 0.85, 1)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_1")
+
+[node name="Moon" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 3, 0)
+light_color = Color(0.75, 0.78, 0.95, 1)
+light_energy = 0.35
+shadow_enabled = false
+
+[node name="XROrigin3D" type="XROrigin3D" parent="."]
+
+[node name="XRCamera3D" type="XRCamera3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+near = 0.02
+far = 30.0
+
+[node name="LeftAim" type="XRController3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 1.0, -0.3)
+tracker = &"left_hand"
+pose = &"aim"
+
+[node name="LeftGrip" type="XRController3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 1.0, -0.3)
+tracker = &"left_hand"
+pose = &"grip"
+script = ExtResource("2_ctrl")
+
+[node name="Mesh" type="MeshInstance3D" parent="XROrigin3D/LeftGrip"]
+mesh = SubResource("Controller_mesh")
+surface_material_override/0 = SubResource("Controller_mat")
+
+[node name="RightAim" type="XRController3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.0, -0.3)
+tracker = &"right_hand"
+pose = &"aim"
+
+[node name="RightGrip" type="XRController3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.0, -0.3)
+tracker = &"right_hand"
+pose = &"grip"
+script = ExtResource("2_ctrl")
+
+[node name="Mesh" type="MeshInstance3D" parent="XROrigin3D/RightGrip"]
+mesh = SubResource("Controller_mesh")
+surface_material_override/0 = SubResource("Controller_mat")
+
+[node name="LeftHandJoints" type="Node3D" parent="XROrigin3D"]
+script = ExtResource("3_hand")
+
+[node name="RightHandJoints" type="Node3D" parent="XROrigin3D"]
+script = ExtResource("3_hand")
+hand = "right"
+color = Color(1, 0.6, 0.3, 1)

@@ -76,5 +76,9 @@ func shelf_geometry_from(eye: Vector3) -> Vector2:
 	return Vector2(eye.distance_to(home_transform * bounds_center), rad_to_deg(span))
 
 
+func outline_mesh() -> Mesh:
+	return mesh_instance.mesh
+
+
 func reset_home() -> void:
 	global_transform = home_transform

@@ -510,7 +510,7 @@ func _run_more4() -> void:
 		check(w.house.placed_parts.back().transform.is_equal_approx(slot), "placement snaps to its exact slot")
 		check(hp._materials.size() == i + 2, "current baseplate proxy mirrors all placements")
 		check(target.global_transform.is_equal_approx(target.home_transform), "placed supply brick returns to shelf")
-		check(pm._brick_candidates().size() == w.bricks.size(), "temporary placements provide no nearby pickup points")
+		check(pm._target_candidates().size() == w.bricks.size(), "temporary placements provide no nearby pickup points")
 		if i == 0:
 			pm._on_grab_ended("left") # next step recreates an anchor with the placement already on it
 		await _wait(0.65)
