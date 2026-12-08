@@ -1,15 +1,15 @@
 [gd_scene load_steps=8 format=3]
 
-[ext_resource type="Script" path="res://scripts/potion/lab_main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/controller.gd" id="2_ctrl"]
 [ext_resource type="Script" path="res://scripts/hand_joints.gd" id="3_hand"]
 
 [sub_resource type="Environment" id="Env_1"]
 background_mode = 1
-background_color = Color(0.05, 0.05, 0.08, 1)
+background_color = Color(0.75, 0.86, 0.96, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.75, 0.62, 0.55, 1)
-ambient_light_energy = 0.85
+ambient_light_color = Color(0.95, 0.92, 0.86, 1)
+ambient_light_energy = 0.75
 tonemap_mode = 0
 
 [sub_resource type="BoxMesh" id="Controller_mesh"]
@@ -25,16 +25,16 @@ script = ExtResource("1_main")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Env_1")
 
-[node name="Moon" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 3, 0)
-light_color = Color(0.75, 0.78, 0.95, 1)
-light_energy = 0.45
+light_color = Color(1, 0.96, 0.88, 1)
+light_energy = 0.7
 shadow_enabled = false
 
-[node name="Lanterns" type="DirectionalLight3D" parent="."]
+[node name="Fill" type="DirectionalLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 3, 0)
-light_color = Color(1, 0.78, 0.55, 1)
-light_energy = 0.55
+light_color = Color(0.9, 0.93, 1, 1)
+light_energy = 0.35
 shadow_enabled = false
 
 [node name="XROrigin3D" type="XROrigin3D" parent="."]

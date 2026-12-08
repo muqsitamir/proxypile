@@ -1,11 +1,11 @@
 extends Node3D
-## Entry point of the potion-lab pilot: starts OpenXR, builds the lab and the proxy
-## manager, and hands control to PotionLab. The full study (scenes/main.tscn) is untouched.
+## Entry point of the kitchen pilot: starts OpenXR, builds the kitchen and the proxy
+## manager, and hands control to KitchenLab. The full study (scenes/main.tscn) is untouched.
 
 @export var target_refresh_rate: float = 90.0
 
 var xr_interface: OpenXRInterface
-var lab: PotionLab
+var lab: KitchenLab
 var left_input: HandInput
 var right_input: HandInput
 var proxies: ProxyManager
@@ -17,18 +17,18 @@ var proxies: ProxyManager
 func _ready() -> void:
 	xr_interface = XRServer.find_interface("OpenXR") as OpenXRInterface
 	if xr_interface and xr_interface.is_initialized():
-		print("PotionLab: OpenXR initialised")
+		print("KitchenLab: OpenXR initialised")
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		get_viewport().use_xr = true
 		xr_interface.session_begun.connect(_on_session_begun)
-		xr_interface.session_visible.connect(func(): print("PotionLab: session visible (paused)"); get_tree().paused = true)
-		xr_interface.session_focussed.connect(func(): print("PotionLab: session focussed"); get_tree().paused = false)
-		xr_interface.pose_recentered.connect(func(): print("PotionLab: pose recentered"); recenter())
+		xr_interface.session_visible.connect(func(): print("KitchenLab: session visible (paused)"); get_tree().paused = true)
+		xr_interface.session_focussed.connect(func(): print("KitchenLab: session focussed"); get_tree().paused = false)
+		xr_interface.pose_recentered.connect(func(): print("KitchenLab: pose recentered"); recenter())
 	else:
-		push_warning("PotionLab: OpenXR not initialised. Is a headset or simulator connected?")
+		push_warning("KitchenLab: OpenXR not initialised. Is a headset or simulator connected?")
 
-	lab = PotionLab.new()
-	lab.name = "PotionLab"
+	lab = KitchenLab.new()
+	lab.name = "KitchenLab"
 	add_child(lab)
 	left_input = HandInput.new()
 	left_input.setup("left", $XROrigin3D/LeftAim, $XROrigin3D/LeftGrip, origin)
@@ -48,7 +48,7 @@ func _ready() -> void:
 
 
 func recenter() -> void:
-	# Head at the seat (world origin), facing the cauldron.
+	# Head at the seat (world origin), facing the pot.
 	XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, true)
 
 
@@ -62,53 +62,55 @@ func _on_session_begun() -> void:
 	if rate > 0.0:
 		xr_interface.display_refresh_rate = rate
 		Engine.physics_ticks_per_second = int(rate)
-	print("PotionLab: session begun at %s Hz" % rate)
+	print("KitchenLab: session begun at %s Hz" % rate)
 	recenter()
 
 
 ## Desktop-only hook for tools/shot.gd (renders previews of the pilot's states).
+## Modes: intro, brief:D (dish D, 0-3), step:D:S, hold:D:S, wrong:D:S, zone:D:S, pour:D:S,
+## parked:D:S, served:D.
 func debug_setup(what: String) -> void:
-	if what == "":
+	if what == "" or what == "intro":
 		return
 	var parts := what.split(":")
 	var mode := parts[0]
-	if mode == "intro":
+	var d := int(parts[1]) if parts.size() > 1 else 0
+	lab._brief(d)
+	if mode == "brief":
 		return
-	lab.confirm() # intro -> brief T
-	if mode == "brief_p":
-		lab._brief(1)
-		return
-	if mode == "brief_t":
-		return
-	if mode == "step_p" or mode == "parked":
-		lab._brief(1)
 	lab.confirm() # brief -> first step
-	if parts.size() > 1:
-		lab.step_index = int(parts[1])
+	if parts.size() > 2:
+		lab.step_index = int(parts[2])
 		lab._begin_step()
-	if mode == "brewed":
-		lab._brewed()
+	if mode == "served":
+		lab._served()
 		return
-	if mode in ["hold", "zone", "parked", "pour"]:
+	if mode in ["hold", "wrong", "zone", "parked", "pour"]:
 		var lg := $XROrigin3D/LeftGrip as Node3D
 		var rg := $XROrigin3D/RightGrip as Node3D
 		lg.global_transform = Transform3D(Basis(Vector3.UP, 0.35), Vector3(-0.2, 0.92, -0.4))
 		rg.global_transform = Transform3D(Basis(Vector3.BACK, 0.5), Vector3(0.1, 1.02, -0.4))
-		proxies.rays["left"]._set_hover(lab.cauldron)
+		proxies.rays["left"]._set_hover(lab.pot)
 		proxies._on_grab_started("left")
-		proxies.rays["right"]._set_hover(lab.target)
+		var pick: PantryItem = lab.target
+		if mode == "wrong":
+			for it in lab.items:
+				if it != lab.target:
+					pick = it
+					break
+		proxies.rays["right"]._set_hover(pick)
 		proxies._on_grab_started("right")
+		if mode == "wrong":
+			return
 		var ap: Proxy = proxies.anchor_proxy()
 		var bp: Proxy = proxies.held_proxy("right")
 		var off := Transform3D.IDENTITY if mode in ["zone", "pour"] else Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0.03, 0.06, 0.0))
-		# Mini bottle at the goal on the mini cauldron (or a little off it).
 		rg.global_transform = ap.global_transform * lab.goal * off * bp.grab_offset.affine_inverse()
 	if mode == "pour":
 		proxies._process(0.0)
 		lab._process(0.0)
 		proxies._on_grab_ended("right")
 	if mode == "parked":
-		# Permanent: park the bottle copy and the cauldron copy, as after a first pour.
 		proxies._on_grab_ended("right")
 		proxies._on_grab_ended("left")
 		$XROrigin3D/LeftGrip.global_transform = Transform3D(Basis.IDENTITY, Vector3(-0.3, 0.8, -0.3))

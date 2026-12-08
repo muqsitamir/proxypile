@@ -1,6 +1,6 @@
 extends Node3D
 ## Desktop screenshot helper (not part of the study).
-## Usage: Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=40 [setup=name] [scene=res://scenes/potion_lab.tscn]
+## Usage: Godot --path . --xr-mode off res://tools/shot.tscn -- out=/tmp/a.png eye=0,1.2,0 look=0,0.8,-3 fov=40 [setup=name] [scene=res://scenes/kitchen.tscn]
 
 var _args := {}
 

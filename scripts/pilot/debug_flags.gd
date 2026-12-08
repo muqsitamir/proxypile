@@ -15,5 +15,5 @@ static func off(name: String) -> bool:
 			var data = JSON.parse_string(FileAccess.get_file_as_string("user://debug_flags.json"))
 			if data is Dictionary:
 				_off = data.get("off", [])
-		print("PotionDiag: effects off = %s" % [_off])
+		print("DebugFlags: effects off = %s" % [_off])
 	return _off.has(name)
