@@ -26,7 +26,7 @@ func setup(def: Dictionary) -> void:
 	if _material == null:
 		_material = MeshBatch.material()
 		_material.roughness = 0.28
-		_material.metallic_specular = 0.75
+		_material.metallic_specular = 0.0 if DebugFlags.off("specular") else 0.75
 	body = add_part(mesh_for(def), Transform3D.IDENTITY, _material, "Bottle")
 	update_bounds(body.mesh)
 	# Bottles stand 0.3 m apart: a near miss within a third of that still selects.

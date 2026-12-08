@@ -338,7 +338,6 @@ func _process(delta: float) -> void:
 	var ap := proxies.anchor_proxy()
 	if ap != null:
 		ap.sync_colors()
-	room.brew_light.light_color = cauldron.brew_color.lerp(Color.WHITE, 0.2)
 	if _hint_override_t > 0.0:
 		_hint_override_t -= delta
 	if state == State.INTRO:
@@ -650,11 +649,13 @@ func _build_effects() -> void:
 	curve.add_point(Vector2(0, 0.4))
 	curve.add_point(Vector2(1, 1.6))
 	_steam.scale_amount_curve = curve
-	_steam.emitting = true
+	_steam.emitting = not DebugFlags.off("steam") and not DebugFlags.off("particles")
 
 
 func _particles(amount: int, lifetime: float, size: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
+	if DebugFlags.off("particles"):
+		p.visible = false
 	p.amount = amount
 	p.lifetime = lifetime
 	var s := SphereMesh.new()

@@ -11,7 +11,8 @@ extends Node3D
 ## Nothing stands between the seat and the cauldron, the bottles or the scroll; the
 ## lab self-test checks every solid piece (`blockers`) against those sightlines.
 ## Static geometry is merged into two meshes (solid + glowing); only the flames and the
-## floating candles move.
+## floating candles move. There are no point lights (OmniLight3D): on the Quest they turned
+## the whole view dark after a short while, so firelight is painted into vertex colours.
 
 const X0 := -3.6
 const X1 := 3.6
@@ -53,8 +54,6 @@ var blockers: Array[AABB] = []
 ## Flame meshes and floating candles, animated in _process.
 var _flames: Array[MeshInstance3D] = []
 var _floaters: Array[Node3D] = []
-var fire_light: OmniLight3D
-var brew_light: OmniLight3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -76,9 +75,9 @@ func _ready() -> void:
 	blockers = solid.blockers
 	solid.commit(self, MeshBatch.material(), "LabSolid")
 	glow.commit(self, MeshBatch.material(true), "LabGlow")
-	_flame_meshes()
+	if not DebugFlags.off("flames"):
+		_flame_meshes()
 	_floating_candles()
-	_lights()
 
 
 # --- Shell ---
@@ -96,6 +95,7 @@ func _floor() -> void:
 			var xb := minf(x + w, X1) - 0.012
 			if xb - xa > 0.05:
 				var c: Color = FLAG[_rng.randi() % FLAG.size()]
+				c = _firelit(c, Vector3((xa + xb) / 2, 0, z + s / 2))
 				solid.quad(Vector3(xa, 0.004, z + 0.012), Vector3(xb, 0.004, z + 0.012), Vector3(xb, 0.004, z + s - 0.012),
 					Vector3(xa, 0.004, z + s - 0.012), Vector3.UP, c)
 			x += w
@@ -201,6 +201,14 @@ func _ceiling() -> void:
 
 
 # --- Hearth and cauldron stand ---
+
+## Firelight painted into vertex colours: warmer and brighter near the hearth.
+## (No point lights: on the Quest's Mobile renderer they blanked the view after a while.)
+func _firelit(c: Color, p: Vector3) -> Color:
+	var d := Vector2(p.x - CAULDRON_POS.x, p.z - CAULDRON_POS.z).length()
+	var k := pow(clampf(1.0 - d / 2.4, 0.0, 1.0), 2.0)
+	return c.lerp(Color(0.9, 0.5, 0.24), k * 0.55)
+
 
 func _hearth() -> void:
 	var c := Vector3(CAULDRON_POS.x, 0.0, CAULDRON_POS.z)
@@ -484,35 +492,12 @@ func _floating_candles() -> void:
 		_floaters.append(node)
 
 
-func _lights() -> void:
-	fire_light = OmniLight3D.new()
-	fire_light.position = Vector3(CAULDRON_POS.x, 0.25, CAULDRON_POS.z + 0.3)
-	fire_light.light_color = Color(1.0, 0.55, 0.25)
-	fire_light.light_energy = 1.4
-	fire_light.omni_range = 3.2
-	add_child(fire_light)
-	brew_light = OmniLight3D.new()
-	brew_light.position = CAULDRON_POS + Vector3(0, 0.75, 0.1)
-	brew_light.light_energy = 0.9
-	brew_light.omni_range = 3.0
-	add_child(brew_light)
-	var warm := OmniLight3D.new()
-	warm.position = Vector3(0, 2.9, -0.8)
-	warm.light_color = Color(1.0, 0.82, 0.6)
-	warm.light_energy = 0.9
-	warm.omni_range = 7.0
-	warm.omni_attenuation = 0.6
-	add_child(warm)
-
-
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for i in _flames.size():
 		var f := _flames[i]
 		var s := 1.0 + 0.22 * sin(t * (9.0 + i) + i * 1.7) + 0.1 * sin(t * 23.0 + i)
 		f.scale = Vector3(1.0 - 0.1 * (s - 1.0), s, 1.0 - 0.1 * (s - 1.0))
-	if fire_light != null:
-		fire_light.light_energy = 1.3 + 0.25 * sin(t * 11.0) + 0.15 * sin(t * 27.0)
 	for n in _floaters:
 		var base: Vector3 = n.get_meta("base")
 		var ph: float = n.get_meta("phase")

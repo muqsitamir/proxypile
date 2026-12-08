@@ -2,7 +2,7 @@ class_name PotionLog
 extends Node
 ## Writes one JSON file per pilot run to user://potion_logs/: every proxy event and one
 ## record per pour (time, far selections, mini-copy regrabs, errors), plus a summary per part.
-## On the Quest: /sdcard/Android/data/org.proxypile.app/files/potion_logs/.
+## On the Quest that is the app's private storage (read it with adb run-as, see README).
 
 var path := ""
 var _data := {}

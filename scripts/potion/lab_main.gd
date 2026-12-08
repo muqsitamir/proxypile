@@ -21,9 +21,9 @@ func _ready() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		get_viewport().use_xr = true
 		xr_interface.session_begun.connect(_on_session_begun)
-		xr_interface.session_visible.connect(func(): get_tree().paused = true)
-		xr_interface.session_focussed.connect(func(): get_tree().paused = false)
-		xr_interface.pose_recentered.connect(recenter)
+		xr_interface.session_visible.connect(func(): print("PotionLab: session visible (paused)"); get_tree().paused = true)
+		xr_interface.session_focussed.connect(func(): print("PotionLab: session focussed"); get_tree().paused = false)
+		xr_interface.pose_recentered.connect(func(): print("PotionLab: pose recentered"); recenter())
 	else:
 		push_warning("PotionLab: OpenXR not initialised. Is a headset or simulator connected?")
 

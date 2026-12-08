@@ -75,7 +75,7 @@ func _ready() -> void:
 	sphere.height = 1.0
 	sphere.radial_segments = 8
 	sphere.rings = 4
-	for i in 9:
+	for i in (0 if DebugFlags.off("bubbles") else 9):
 		var b := MeshInstance3D.new()
 		b.mesh = sphere
 		b.material_override = _bubble_material
