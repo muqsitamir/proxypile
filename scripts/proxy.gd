@@ -11,6 +11,9 @@ var state := State.HELD
 var hand := ""
 ## Hand pose -> proxy pose while held.
 var grab_offset := Transform3D.IDENTITY
+## Held, but no longer moves its real object (the world let the object go, e.g. after it was
+## used). Cleared when the proxy is grabbed again.
+var spent := false
 var halo: Halo
 var arc: ProxyArc
 var ghost: Ghost # anchor proxy only: mirrors the current world ghost
@@ -49,7 +52,7 @@ func mirror_part(part: MeshInstance3D) -> void:
 	var material := (part.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-	material.albedo_color.a = PPConfig.PROXY_ALPHA * _opacity
+	material.albedo_color.a = source.proxy_alpha() * _opacity
 	material.next_pass = null
 	mi.material_override = material
 	_materials.append(material)
@@ -99,7 +102,7 @@ func set_halo(c: Color) -> void:
 func set_opacity(a: float) -> void:
 	_opacity = a
 	for m in _materials:
-		m.albedo_color.a = PPConfig.PROXY_ALPHA * a
+		m.albedo_color.a = source.proxy_alpha() * a
 	halo.set_opacity(a)
 	arc.color.a = (0.55 if state != State.PARKED else 0.2) * a
 

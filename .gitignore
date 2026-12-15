@@ -24,3 +24,7 @@ sessions_from_quest/
 
 # Local Godot editor copies
 *.app/
+
+# Participant data: videos, logs and filled forms
+docs/participants/
+docs/ProxyPile_kitchen_questionnaire_*.pdf

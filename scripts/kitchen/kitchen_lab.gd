@@ -6,7 +6,8 @@ extends Node3D
 ## save the trip back to the pantry.
 ##
 ## One step: hold the mini pot (non-preferred hand) and the mini item (preferred hand), tip
-## the mini item into the outline on the mini pot, and let go while it is blue. The real
+## the mini item into the outline on the mini pot; once it is there (blue) it pours in by
+## itself, as if let go there (AUTO_POUR_S). The real
 ## item copies the mini item's pose relative to the mini pot.
 ##
 ## Nothing tells the participant where the item is: no target highlight, only the white
@@ -17,12 +18,19 @@ extends Node3D
 
 signal state_changed
 
-enum State { INTRO, BRIEF, STEP, POURING, SERVED, FINISHED }
+enum State { MENU, BRIEF, STEP, POURING, SERVED, FINISHED }
 
 ## Pour tolerance at the real item: mouth position and item axis.
 const POUR_POS_MM := 35.0
 const POUR_ANGLE_DEG := 20.0
 const POUR_TIME_S := 1.1
+## Taking an item from the pantry needs real aim: the ray must hit the item itself (its box),
+## with no near-miss margin around it. Selection is instant once aimed.
+const ASSIST_RADIUS_M := 0.0
+## Pointing must hit the item's own shape, not just its bounding box (PantryItem.shape_hit_local).
+const EXACT_SHAPE_HIT := true
+## Held in the outline this long, the item pours in by itself (no need to let go).
+const AUTO_POUR_S := 0.25
 const SETTLE_S := 0.15
 const RETURN_S := 0.6
 const SERVED_PAUSE_S := 3.5
@@ -33,17 +41,26 @@ const CHALK_DIM := Color(0.75, 0.77, 0.74)
 const MAX_LINES := 15
 
 var room: KitchenRoom
+var island: KitchenIsland
 var pot: CookPot
+var pantry: KitchenPantry
+var board: RecipeBoard
+var counter: ServingCounter
 var ghost: Ghost
 var items: Array[PantryItem] = []
 var by_id := {}
 var proxies: ProxyManager
 var hands := {}
 var sounds: LabSounds
+var fx: KitchenFX
 var logger: PilotLog
-var dishes: Array = KitchenData.dishes()
+## The dishes of the current run (tutorial or trial).
+var dishes: Array = []
+## "tutorial" or "trial".
+var run_kind := ""
+var trial_seed := 0
 
-var state := State.INTRO
+var state := State.MENU
 var dish_index := 0
 var dish: Dictionary = {}
 var technique := "T"
@@ -70,6 +87,7 @@ var board_hint: Label3D
 var _hint_override := ""
 var _hint_override_t := 0.0
 var _camera: Node3D
+var probe: RenderProbe
 
 var _returning := {} # PantryItem -> {"from": Transform3D, "t": float}
 var _pour := {}
@@ -83,54 +101,94 @@ var _steam: CPUParticles3D
 var _plates: Array[Node3D] = []
 var _plate_fly := {}
 var _was_zone := false
+var _zone_t := 0.0
 var _b_down := false
+var _x_down := false
 var _last_wrong: PantryItem
+var _item_shadows := {} # PantryItem -> MeshInstance3D on its shelf spot
+var critters: Node # KitchenCritters (goldfish bowl), if the scene has one
+var _fish_panic := false
+var _wrong_hand_frame := -1
+var _pose_t := 0.0
+var _fps_sum := 0.0
+var _fps_n := 0
+var _fps_min := INF
+const POSE_HZ := 30.0
 
 
 func setup(p_proxies: ProxyManager, left: HandInput, right: HandInput, camera: Node3D) -> void:
 	proxies = p_proxies
 	hands = {"left": left, "right": right}
 	_camera = camera
+	fx.camera = camera
 	proxies.halo_rule = _proxy_halo
 	proxies.proxy_event.connect(_on_proxy_event)
 	proxies.wrong_hand.connect(_on_wrong_hand)
+	# Connected after ProxyManager's own handlers, so the press has been handled already.
+	for h in hands:
+		(hands[h] as HandInput).grab_started.connect(_on_trigger.bind(h))
 	right.confirmed.connect(confirm)
-	show_intro()
+	# Diagnostics for the flat-colour view fault (scripts/pilot/render_probe.gd).
+	probe = RenderProbe.new()
+	probe.camera = camera
+	probe.context = func() -> String: return str(_event_context())
+	add_child(probe)
+	if HitchTest.wanted():
+		var hitch := HitchTest.new()
+		hitch.camera = camera
+		hitch.pot = pot
+		hitch.probe = probe
+		add_child(hitch)
+	show_menu()
 
 
 func _ready() -> void:
-	room = KitchenRoom.new()
-	room.name = "KitchenRoom"
-	add_child(room)
-	pot = CookPot.new()
-	add_child(pot)
-	pot.position = KitchenRoom.POT_POS
+	# The room, island, pot, pantry, items, board and counter are nodes in scenes/kitchen.tscn
+	# (kitchen_main.gd hands them over before adding this node).
 	ghost = Ghost.new()
 	pot.add_child(ghost)
-	for r in KitchenData.GRID.size():
-		for c in (KitchenData.GRID[r] as Array).size():
-			var id: String = KitchenData.GRID[r][c]
-			var it := PantryItem.new()
-			add_child(it)
-			it.setup(id)
-			# Slight turn so the items do not look lined up by a robot.
-			var yaw := deg_to_rad(float(((r * 5 + c) * 37) % 30 - 15))
-			it.home = Transform3D(Basis(Vector3.UP, yaw), KitchenRoom.item_home(c, r))
-			it.global_transform = it.home
-			items.append(it)
-			by_id[id] = it
-			_shelf_label(it)
+	for it in pantry.items():
+		it.home = it.global_transform
+		items.append(it)
+		by_id[it.object_id] = it
+		_shelf_label(it)
+		_item_shadows[it] = _soft_shadow(it.home.origin, it.half_width * 1.5, 0.45)
 	sounds = LabSounds.new()
 	add_child(sounds)
+	var window := Node3D.new()
+	window.name = "WindowSound"
+	add_child(window)
+	window.global_position = Vector3(KitchenRoom.X0 + 0.1, 1.7, -2.0)
+	sounds.add_ambience(pot, window)
+	for n in get_tree().get_nodes_in_group("kitchen_cheer"):
+		if n.has_signal("sound"):
+			n.connect("sound", _critter_sound)
+		if n.has_method("set_fish_panic"):
+			critters = n
+	fx = KitchenFX.new()
+	add_child(fx)
 	logger = PilotLog.new()
-	logger.parts_per_run = dishes.size()
-	logger.meta = {"pilot": "kitchen", "pour_tolerance": {"mm": POUR_POS_MM, "deg": POUR_ANGLE_DEG}}
+	logger.meta = {"pilot": "kitchen", "pour_tolerance": {"mm": POUR_POS_MM, "deg": POUR_ANGLE_DEG},
+		"assist_radius_m": ASSIST_RADIUS_M, "exact_shape_hit": EXACT_SHAPE_HIT, "auto_pour_s": AUTO_POUR_S}
 	add_child(logger)
 	_build_effects()
 	_build_board()
-	card = Panel3D.new(Vector2(1.05, 0.8), 34)
+	card = Panel3D.new(Vector2(0.95, 0.85), 38)
+	# Word wrapping drops blank lines; the card texts are short lines written by hand.
+	card.label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	add_child(card)
 	card.set_text("")
+
+
+## Hands over the scene's kitchen nodes; call before adding this node to the tree.
+func use_scene(p_room: KitchenRoom, p_island: KitchenIsland, p_pot: CookPot, p_pantry: KitchenPantry,
+		p_board: RecipeBoard, p_counter: ServingCounter) -> void:
+	room = p_room
+	island = p_island
+	pot = p_pot
+	pantry = p_pantry
+	board = p_board
+	counter = p_counter
 
 
 # --- World interface for ProxyManager ---
@@ -147,6 +205,9 @@ func on_proxy_released(obj: Selectable) -> void:
 	if not (obj is PantryItem):
 		return
 	var it := obj as PantryItem
+	var copy := proxies.proxy_for(it)
+	if copy != null and copy.spent:
+		return # already poured; the copy just parks where it was let go
 	if state == State.STEP and it == target:
 		# The hand is already empty here; the item still has the pose it was let go at.
 		_pose_error()
@@ -154,37 +215,74 @@ func on_proxy_released(obj: Selectable) -> void:
 			_start_pour()
 			return
 		step_record["misses"] += 1
+		sounds.play("whoosh")
 	_send_home(it)
 
 
 # --- Flow ---
 
-func show_intro() -> void:
+func show_menu() -> void:
 	proxies.active = false
 	proxies.clear_all()
-	state = State.INTRO
+	_clear_plates()
+	counter.clear_tickets()
+	state = State.MENU
 	dish = {}
-	_show_card("THE KITCHEN\n\nCook four dishes from the pantry on the back wall. The pot and the pantry " +
-		"are out of reach, so you work through MINI COPIES: grab a mini copy, move it, and the real " +
-		"thing moves the same way.\n\nThe recipe is on the chalkboard on your left.\n\n" +
-		"Press A to begin (right-handed)\nPress B if you are left-handed")
+	dishes = []
+	run_kind = ""
+	_show_menu_card()
 	_update_board()
 	state_changed.emit()
 
 
+func _show_menu_card() -> void:
+	_show_card("THE KITCHEN\n\nA   Tutorial\nB   Trial\n\nYour main hand: %s\n(press X to switch)" %
+		proxies.preferred_hand.to_upper())
+
+
+func start_tutorial() -> void:
+	_start_run("tutorial", KitchenData.tutorial_plan(), 0)
+
+
+## `seed` 0 picks a random one; it is logged so the order can be reproduced.
+func start_trial(seed := 0) -> void:
+	if seed == 0:
+		seed = int(Time.get_unix_time_from_system() * 1000.0) % 1000000007 + 1
+	_start_run("trial", KitchenData.trial_plan(seed), seed)
+
+
+func _start_run(kind: String, plan: Array, seed: int) -> void:
+	run_kind = kind
+	trial_seed = seed
+	dishes = plan
+	part_summaries.clear()
+	_clear_plates()
+	var order := []
+	for d: Dictionary in dishes:
+		order.append({"technique": d["technique"], "clutter": d["clutter"], "dish": d["name"], "steps": d["steps"]})
+	logger.new_run({"kind": kind, "seed": seed, "order": order, "preferred_hand": proxies.preferred_hand})
+	var names := []
+	for d: Dictionary in dishes:
+		names.append(d["name"])
+	counter.show_tickets(names)
+	_brief(0)
+
+
 func confirm() -> void:
 	match state:
-		State.INTRO:
-			_brief(0)
+		State.MENU:
+			start_tutorial()
 		State.BRIEF:
 			_begin_dish()
 		State.FINISHED:
-			for p in _plates:
-				p.queue_free()
-			_plates.clear()
-			_plate_fly.clear()
-			part_summaries.clear()
-			show_intro()
+			show_menu()
+
+
+func _clear_plates() -> void:
+	for p in _plates:
+		p.queue_free()
+	_plates.clear()
+	_plate_fly.clear()
 
 
 func _brief(i: int) -> void:
@@ -197,31 +295,18 @@ func _brief(i: int) -> void:
 	proxies.clear_all()
 	var np := proxies.other_hand().to_upper()
 	var pr := proxies.preferred_hand.to_upper()
-	var steps: Array = dish["steps"]
-	var head := "DISH %d of %d: %s\n%s, %d steps\n\n" % [i + 1, dishes.size(), (dish["name"] as String).to_upper(),
-		"Temporary mini copies" if technique == "T" else "Permanent mini copies", steps.size()]
-	var first_of_technique: bool = i == 0 or (dishes[i - 1] as Dictionary)["technique"] != technique
-	if not first_of_technique:
-		_show_card(head + "Same as before, a longer recipe that uses every item in the pantry.\n\n" +
-			("Temporary: a mini copy vanishes when you let go." if technique == "T" else
-			"Permanent: mini copies stay where you let go. Every dish starts with none.") +
-			"\n\nPress A to start cooking")
-	elif technique == "T":
-		_show_card((head +
-			"1. %s hand: point at the pot and hold the trigger. A mini pot appears in your hand.\n" +
-			"2. Read the next step on the chalkboard and find that item in the pantry.\n" +
-			"3. %s hand: point at it and hold the trigger. A mini copy appears.\n" +
-			"4. Tip it into the outline on the mini pot. When it turns blue, let go: in it goes!\n\n" +
-			"Temporary: a mini copy vanishes when you let go, and the item flies back to the shelf. " +
-			"Need it again? Point at it again.\n\nPress A to start cooking") % [np, pr])
+	var what := "TEMPORARY" if technique == "T" else "PERMANENT"
+	var rule := ("After use, the copy disappears." if technique == "T" else
+		"After use, the copy stays in the air.\nGrab it again to reuse it.")
+	if run_kind == "tutorial":
+		var text := "TUTORIAL %d of %d\n%s copies\n\n" % [i + 1, dishes.size(), what]
+		if i == 0:
+			text += ("%s hand: point at the pot,\nhold the trigger.\n\n" +
+				"%s hand: point at the item,\nhold the trigger.\n\n" +
+				"Tip it into the outline.\nIt pours in by itself.\n\n") % [np, pr]
+		_show_card(text + rule + "\n\nA: start")
 	else:
-		_show_card(head +
-			"Same cooking, one change: when you let go, a mini copy STAYS floating where you left it, " +
-			"with a cyan outline and a thin line to its real item.\n\n" +
-			"- Let go of the mini pot somewhere handy. It waits for you.\n" +
-			"- Need an item again? Grab its floating copy. No pointing needed.\n" +
-			"- Or point at a floating copy (or its real item): it flies back to your hand.\n\n" +
-			"Press A to start cooking")
+		_show_card("DISH %d of %d\n%s copies\n\n%s\n\nA: start" % [i + 1, dishes.size(), what, rule])
 	_update_board()
 	state_changed.emit()
 
@@ -229,10 +314,11 @@ func _brief(i: int) -> void:
 func _begin_dish() -> void:
 	card.set_text("")
 	proxies.set_mode(technique)
+	counter.set_current(dish_index)
 	pot.set_contents(CookPot.START)
 	step_index = 0
-	logger.begin_part({"technique": technique, "clutter": dish["clutter"], "dish": dish["name"],
-		"preferred_hand": proxies.preferred_hand, "steps_planned": dish["steps"]})
+	logger.begin_part({"run": run_kind, "position": dish_index + 1, "technique": technique, "clutter": dish["clutter"],
+		"dish": dish["name"], "preferred_hand": proxies.preferred_hand, "steps_planned": dish["steps"]})
 	proxies.active = true
 	_begin_step()
 
@@ -242,16 +328,30 @@ func _begin_step() -> void:
 	_state_t = 0.0
 	var steps: Array = dish["steps"]
 	target = by_id[steps[step_index]]
-	goal = KitchenData.pour_pose(KitchenData.POURS[step_index], target.height, target.half_width, dish["mirror"])
+	goal = KitchenData.pour_pose(KitchenData.POURS[step_index], target.height, target.half_width,
+		proxies.preferred_hand == "left")
 	ghost.hide_ghost()
 	in_zone = false
 	_was_zone = false
+	_zone_t = 0.0
 	_last_wrong = null
 	var reuse := steps.slice(0, step_index).has(steps[step_index])
 	step_record = {"technique": technique, "clutter": dish["clutter"], "dish": dish["name"], "step": step_index + 1,
-		"item": target.object_id, "reuse": reuse, "start_ms": Time.get_ticks_msec(), "selected_s": -1.0, "time_s": 0.0,
+		"run": run_kind, "position": dish_index + 1, "item": target.object_id, "reuse": reuse, "start_ms": Time.get_ticks_msec(), "selected_s": -1.0, "time_s": 0.0,
 		"far_selections": 0, "parked_ray_grabs": 0, "touch_grabs": 0, "wrong_grabs": 0, "misses": 0,
-		"target_had_copy": proxies.proxy_for(target) != null, "pot_had_copy": proxies.anchor_proxy() != null}
+		"target_had_copy": proxies.proxy_for(target) != null, "pot_had_copy": proxies.anchor_proxy() != null,
+		"first_hover_s": -1.0, "target_path": "", "target_grabs": 0, "pot_grabs": 0, "empty_clicks": 0,
+		"empty_click_deg": [], "pot_empty_clicks": 0, "wrong_hand": 0, "fish_clicks": 0,
+		"copies_standing": proxies.standing_count(), "tracking_lost_s": 0.0}
+	if _camera != null:
+		var head := _camera.global_position
+		var d := head.distance_to(target.world_bounds_center())
+		step_record["shelf_distance_m"] = snappedf(d, 0.001)
+		step_record["target_span_deg"] = snappedf(rad_to_deg(2.0 * atan(target.world_bounds_radius() / d)), 0.01)
+	_fps_sum = 0.0
+	_fps_n = 0
+	_fps_min = INF
+	_pose_t = 0.0
 	_update_board()
 	state_changed.emit()
 
@@ -262,6 +362,16 @@ func _start_pour() -> void:
 	step_record["time_s"] = (Time.get_ticks_msec() - int(step_record["start_ms"])) / 1000.0
 	step_record["pos_error_mm"] = snappedf(pos_error_mm, 0.1)
 	step_record["angle_error_deg"] = snappedf(angle_error_deg, 0.1)
+	var sel: float = step_record["selected_s"]
+	step_record["manip_s"] = snappedf(float(step_record["time_s"]) - sel, 0.001) if sel >= 0.0 else -1.0
+	var degs: Array = step_record["empty_click_deg"]
+	var mean := 0.0
+	for dg in degs:
+		mean += float(dg)
+	step_record["empty_click_deg_mean"] = snappedf(mean / degs.size(), 0.01) if not degs.is_empty() else ""
+	step_record["fps_mean"] = snappedf(_fps_sum / _fps_n, 0.1) if _fps_n > 0 else 0.0
+	step_record["fps_min"] = snappedf(_fps_min, 0.1) if _fps_n > 0 else 0.0
+	step_record["tracking_lost_s"] = snappedf(float(step_record["tracking_lost_s"]), 0.001)
 	logger.step_done(step_record)
 	var old := pot.contents_color
 	var frac := float(step_index + 1) / float((dish["steps"] as Array).size())
@@ -287,6 +397,8 @@ func _finish_pour() -> void:
 	_send_home(it)
 	_pour = {}
 	sounds.play("plop")
+	sounds.play_step(step_index)
+	fx.praise(_pot_text_point())
 	pot.excitement = 1.0
 	step_index += 1
 	if step_index >= (dish["steps"] as Array).size():
@@ -302,6 +414,11 @@ func _served() -> void:
 	ghost.hide_ghost()
 	part_summaries.append(logger.end_part())
 	sounds.play("chime")
+	sounds.play("bell")
+	fx.banner(pot.global_position + Vector3(0, 0.85, 0), "SERVED!", dish["name"])
+	fx.confetti(pot.global_position + Vector3(0, CookPot.RIM_Y + 0.1, 0))
+	get_tree().call_group("kitchen_cheer", "cheer")
+	sounds.play("meow")
 	pot.excitement = 3.0
 	pot.set_contents(dish["color"])
 	_sparkles.color = (dish["color"] as Color).lightened(0.3)
@@ -320,12 +437,10 @@ func _after_served() -> void:
 		_brief(dish_index + 1)
 		return
 	state = State.FINISHED
-	var lines := "ALL FOUR DISHES SERVED!\n\n"
-	for s in part_summaries:
-		lines += "%s (%s, %s): %.0f s, %d far selections\n" % [s["dish"], "temporary" if s["technique"] == "T" else "permanent",
-			s["clutter"], s["time_s"], s["far_selections"]]
-	lines += "\nSaved to %s\n\nPress A to cook again" % logger.path
-	_show_card(lines)
+	if run_kind == "tutorial":
+		_show_card("TUTORIAL DONE!\n\nA: back to the menu")
+	else:
+		_show_card("ALL DONE!\nThank you.\n\nA: back to the menu")
 	_update_board()
 	state_changed.emit()
 
@@ -335,7 +450,13 @@ func _after_served() -> void:
 func _process(delta: float) -> void:
 	_state_t += delta
 	_move_items(delta)
+	# Shelf shadows fade out while their item is away.
+	for it: PantryItem in _item_shadows:
+		var away := it.global_transform.origin.distance_to(it.home.origin)
+		(_item_shadows[it] as MeshInstance3D).transparency = clampf(away / 0.08, 0.0, 1.0)
+	_check_fish()
 	if state == State.STEP:
+		_track_step(delta)
 		var driven := proxies.driven_target()
 		# The outline on the pot shows only while the right item is in hand.
 		if driven == target:
@@ -346,6 +467,21 @@ func _process(delta: float) -> void:
 		if in_zone and not _was_zone:
 			(hands[proxies.preferred_hand] as HandInput).haptic(0.25, 0.03)
 		_was_zone = in_zone
+		# In the outline: pours in by itself, as if let go there (T: the copy vanishes,
+		# P: it stays in the air where it is).
+		_zone_t = _zone_t + delta if in_zone else 0.0
+		if _zone_t >= AUTO_POUR_S:
+			_zone_t = 0.0
+			step_record["auto_pour"] = true
+			var held := proxies.held_proxy(proxies.preferred_hand)
+			if technique == "P" and held != null:
+				# Permanent: the hand keeps the copy (to move it out of the way and let go
+				# where it suits); it just stops moving the real item.
+				held.spent = true
+				_pose_error()
+				_start_pour()
+			else:
+				proxies._on_grab_ended(proxies.preferred_hand)
 		if step_record["selected_s"] < 0.0 and driven == target:
 			step_record["selected_s"] = (Time.get_ticks_msec() - int(step_record["start_ms"])) / 1000.0
 	elif state == State.POURING:
@@ -359,12 +495,16 @@ func _process(delta: float) -> void:
 		ap.sync_colors()
 	if _hint_override_t > 0.0:
 		_hint_override_t -= delta
-	if state == State.INTRO:
+	if state == State.MENU:
 		var b := (hands["right"] as HandInput).button("by_button")
 		if b and not _b_down:
-			proxies.set_preferred_hand("left")
-			_brief(0)
+			start_trial()
 		_b_down = b
+		var x := (hands["left"] as HandInput).button("ax_button")
+		if x and not _x_down:
+			proxies.set_preferred_hand(proxies.other_hand())
+			_show_menu_card()
+		_x_down = x
 	if state in [State.STEP, State.POURING]:
 		board_hint.text = _hint()
 	_keep_card_in_view()
@@ -451,7 +591,7 @@ func _step_pour() -> void:
 ## No task colours: the anchor copy is yellow, parked copies cyan, and the held item turns
 ## blue only once it is in the outline.
 func _proxy_halo(p: Proxy) -> Color:
-	if p.state == Proxy.State.PARKED:
+	if p.state == Proxy.State.PARKED or p.spent:
 		return PPConfig.HALO_PARKED
 	if p.source.is_anchor:
 		return PPConfig.HALO_ANCHOR
@@ -461,11 +601,29 @@ func _proxy_halo(p: Proxy) -> Color:
 
 
 func _on_proxy_event(event: String, object_id: String, hand: String, path: String) -> void:
-	logger.event(event, object_id, hand, path)
+	var in_step := state == State.STEP
+	logger.event(event, object_id, hand, path, _event_context())
+	if probe != null and event != "hover":
+		probe.write("%s %s %s %s  | %s" % [event, object_id, hand, path, _event_context()])
 	if event == "create":
 		sounds.play("pop")
 	if state != State.STEP and state != State.POURING:
 		return
+	if in_step and target != null and object_id == target.object_id:
+		if event == "hover" and float(step_record["first_hover_s"]) < 0.0:
+			step_record["first_hover_s"] = _step_seconds()
+		# How the target was last taken: a new copy, its floating copy by pointing, or by touch.
+		if event == "create":
+			step_record["target_path"] = "create"
+			step_record["target_grabs"] += 1
+		elif event == "fly_to_hand":
+			step_record["target_path"] = "parked_ray"
+		elif event == "grab" and path != "ray": # "ray" grabs follow a create, counted above
+			if path == "touch":
+				step_record["target_path"] = "touch"
+			step_record["target_grabs"] += 1
+	if in_step and object_id == "pot" and (event == "create" or (event == "grab" and path != "ray")):
+		step_record["pot_grabs"] += 1
 	if event == "create":
 		step_record["far_selections"] += 1
 	elif event == "fly_to_hand":
@@ -477,9 +635,15 @@ func _on_proxy_event(event: String, object_id: String, hand: String, path: Strin
 	if taken and by_id.has(object_id) and object_id != target.object_id:
 		step_record["wrong_grabs"] += 1
 		_last_wrong = by_id[object_id]
+		sounds.play("wrong")
+		(hands[hand] as HandInput).haptic(0.6, 0.15)
 
 
 func _on_wrong_hand(hand: String, object_id: String) -> void:
+	_wrong_hand_frame = Engine.get_process_frames()
+	if state == State.STEP:
+		step_record["wrong_hand"] += 1
+	logger.event("wrong_hand", object_id, hand, "ray", _event_context())
 	var right_hand := "LEFT" if hand == "right" else "RIGHT"
 	_hint_override = ("Use your %s hand for the pot." if object_id == "pot" else "Use your %s hand for the pantry items.") % right_hand
 	_hint_override_t = 3.0
@@ -496,19 +660,22 @@ func _hint() -> String:
 	var held: Proxy = proxies.held[proxies.preferred_hand]
 	var copy := proxies.proxy_for(target)
 	if ap == null:
-		return "%s hand: point at the pot and hold the trigger." % np
-	if held != null and not held.source.is_anchor and held.source != target:
-		return "That's the %s. This step needs the %s. Let go and try again." % [
+		return "%s hand: point at the pot, hold the trigger." % np
+	if held != null and held.spent:
+		return "Let go of the %s copy (it stays).\nThen find the %s." % [
 			(held.source as PantryItem).display_name.to_lower(), target.display_name.to_lower()]
+	if held != null and not held.source.is_anchor and held.source != target:
+		return "That's the %s. Find the %s." % [(held.source as PantryItem).display_name.to_lower(),
+			target.display_name.to_lower()]
 	if held == null or held.source.is_anchor:
 		if technique == "P" and copy != null and copy.state == Proxy.State.PARKED:
-			return "Used it before? Its mini copy may still be floating near you."
-		return "Find the %s in the pantry. %s hand: point and hold the trigger." % [target.display_name.to_lower(), pr]
+			return "Used it before? Grab its floating copy."
+		return "Find the %s. %s hand: point, hold the trigger." % [target.display_name.to_lower(), pr]
 	if in_zone:
-		return "Perfect! Let go to add it."
+		return "Hold it there..."
 	if technique == "P" and ap.state == Proxy.State.HELD and step_index == 0:
-		return "Tip it into the outline on the mini pot.\nTip: you can let go of the mini pot, it stays."
-	return "Tip it into the outline on the mini pot."
+		return "Tip it into the outline.\nYou can let go of the mini pot. It stays."
+	return "Tip it into the outline."
 
 
 # --- UI ---
@@ -528,31 +695,21 @@ func _keep_card_in_view() -> void:
 
 
 func _show_card(text: String) -> void:
-	card.set_text(text)
+	# Label3D gives an empty line no height; a no-break space keeps the gaps between sections.
+	card.set_text(text.replace("\n\n", "\n\u2800\n"))
 	_state_t = 0.0
 	if _camera != null:
 		card.place_in_front(_camera.global_transform, 1.25, 0.12)
+	# A quick, gentle pop-in instead of appearing all at once.
+	card.scale = Vector3.ONE * 0.9
+	var tw := card.create_tween()
+	tw.tween_property(card, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_board() -> void:
-	var p := KitchenRoom.BOARD_POS
-	var yaw := atan2(-p.x, -p.z)
-	var holder := Node3D.new()
-	holder.name = "RecipeBoard"
-	add_child(holder)
-	holder.global_transform = Transform3D(Basis(Vector3.UP, yaw), p)
-	var slate := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = KitchenRoom.BOARD_SIZE
-	slate.mesh = q
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.16, 0.24, 0.2)
-	m.roughness = 1.0
-	slate.material_override = m
-	slate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	holder.add_child(slate)
-	var w := KitchenRoom.BOARD_SIZE.x
-	var h := KitchenRoom.BOARD_SIZE.y
+	var holder := board
+	var w := RecipeBoard.SIZE.x
+	var h := RecipeBoard.SIZE.y
 	board_title = _chalk(holder, Vector3(0, h / 2 - 0.055, 0.003), 44, true)
 	board_sub = _chalk(holder, Vector3(0, h / 2 - 0.105, 0.003), 26, false)
 	board_sub.modulate = CHALK_DIM
@@ -575,7 +732,7 @@ func _chalk(parent: Node3D, pos: Vector3, size: int, bold: bool) -> Label3D:
 	l.pixel_size = 0.001
 	l.modulate = CHALK
 	l.outline_size = 4 if bold else 0
-	l.outline_modulate = Color(0.16, 0.24, 0.2)
+	l.outline_modulate = RecipeBoard.SLATE
 	l.shaded = false
 	l.double_sided = false
 	l.position = pos
@@ -588,20 +745,17 @@ func _update_board() -> void:
 		board_lines[i].text = ""
 		board_marks[i].text = ""
 	if dish.is_empty():
-		board_title.text = "Today's Menu"
-		board_sub.text = "four dishes, two kinds of mini copies"
-		for i in dishes.size():
-			var d: Dictionary = dishes[i]
-			board_lines[i * 2].text = "%d. %s" % [i + 1, d["name"]]
-			board_lines[i * 2].modulate = CHALK
-			board_lines[i * 2 + 1].text = "    %s, %d steps" % ["temporary" if d["technique"] == "T" else "permanent",
-				(d["steps"] as Array).size()]
-			board_lines[i * 2 + 1].modulate = CHALK_DIM
+		board_title.text = "Welcome!"
+		board_sub.text = ""
+		board_lines[1].text = "Choose on the card"
+		board_lines[2].text = "in front of you."
+		for i in [1, 2]:
+			board_lines[i].modulate = CHALK
 		board_hint.text = ""
 		return
 	board_title.text = dish["name"]
-	board_sub.text = "dish %d of %d  -  %s mini copies" % [dish_index + 1, dishes.size(),
-		"temporary" if technique == "T" else "permanent"]
+	board_sub.text = "%s %d of %d  -  %s copies" % ["tutorial" if run_kind == "tutorial" else "dish", dish_index + 1,
+		dishes.size(), "temporary" if technique == "T" else "permanent"]
 	var steps: Array = dish["steps"]
 	var all_done := state in [State.SERVED, State.FINISHED]
 	for i in steps.size():
@@ -625,11 +779,13 @@ func _update_board() -> void:
 	if state == State.BRIEF:
 		board_hint.text = "Press A when ready."
 	elif state == State.SERVED:
-		board_hint.text = "%s is served!" % dish["name"]
+		board_hint.text = "Served!"
 	elif state == State.FINISHED:
-		board_hint.text = "All done. Delicious!"
+		board_hint.text = "All done!"
 
 
+## Name tag on the board's front edge under the item (a child of the pantry, so it moves
+## with it).
 func _shelf_label(it: PantryItem) -> void:
 	var l := Label3D.new()
 	l.text = it.display_name
@@ -638,8 +794,21 @@ func _shelf_label(it: PantryItem) -> void:
 	l.modulate = Color(0.2, 0.15, 0.1)
 	l.shaded = false
 	l.double_sided = false
-	l.position = Vector3(it.home.origin.x, it.home.origin.y - 0.025, KitchenRoom.PANTRY_Z + KitchenRoom.PANTRY_SIZE.z / 2 - 0.011)
-	add_child(l)
+	var local := pantry.to_local(it.home.origin)
+	l.position = Vector3(local.x, local.y - 0.025, KitchenPantry.SIZE.z / 2 - 0.011)
+	pantry.add_child(l)
+	# Cream card behind the name.
+	var card_mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.2, 0.03)
+	card_mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.95, 0.93, 0.86)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	card_mi.material_override = m
+	card_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card_mi.position = l.position - Vector3(0, 0, 0.002)
+	pantry.add_child(card_mi)
 
 
 # --- Effects ---
@@ -748,6 +917,12 @@ func _spawn_plate() -> void:
 	m.roughness = 0.4
 	mi.material_override = m
 	node.add_child(mi)
+	var sh := _soft_shadow(Vector3.ZERO, 0.13, 0.4)
+	sh.top_level = false
+	sh.reparent(node, false)
+	sh.position = Vector3(0, -0.001, 0)
+	sh.visible = false
+	node.set_meta("shadow", sh)
 	var l := Label3D.new()
 	l.text = dish["name"]
 	l.font_size = 30
@@ -758,10 +933,10 @@ func _spawn_plate() -> void:
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.position = Vector3(0, 0.14, 0)
 	node.add_child(l)
-	var slot := KitchenRoom.serve_slot(dish_index) + Vector3(0, 0.006, 0)
+	var slot := counter.slot(dish_index % 4) + Vector3(0, 0.006, 0)
 	var start := pot.global_position + Vector3(0, CookPot.CONTENT_Y, 0)
 	node.global_position = start
-	_plate_fly[node] = {"from": start, "to": slot, "t": 0.0}
+	_plate_fly[node] = {"from": start, "to": slot, "t": 0.0, "dish": dish_index}
 	_plates.append(node)
 
 
@@ -774,3 +949,138 @@ func _fly_plates(delta: float) -> void:
 		node.rotation.y = t * TAU
 		if f["t"] >= 1.0:
 			_plate_fly.erase(node)
+			(node.get_meta("shadow") as Node3D).visible = true
+			counter.stamp(int(f["dish"]))
+			sounds.play("stamp")
+
+
+## Where feedback text appears: just above the pot, below the sightlines to the pantry, so it
+## never covers the next item.
+func _pot_text_point() -> Vector3:
+	return pot.global_position + Vector3(0, CookPot.RIM_Y - 0.02, 0.12)
+
+
+## A soft dark disc lying flat at world point `at` (contact shadow; the scene has no real ones).
+func _soft_shadow(at: Vector3, radius: float, alpha: float) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = Vector2(radius * 2.0, radius * 2.0)
+	q.orientation = PlaneMesh.FACE_Y
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	var m := KitchenPiece.soft_material(false).duplicate() as StandardMaterial3D
+	m.vertex_color_use_as_albedo = false
+	m.albedo_color = Color(0.1, 0.07, 0.05, alpha)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = at + Vector3.UP * 0.003
+	return mi
+
+
+func _critter_sound(id: String) -> void:
+	if id == "chirp":
+		sounds.chirp()
+	else:
+		sounds.play(id)
+
+
+# --- Measures (log) ---
+
+func _step_seconds() -> float:
+	return snappedf((Time.get_ticks_msec() - int(step_record.get("start_ms", Time.get_ticks_msec()))) / 1000.0, 0.001)
+
+
+## Which dish and step an event belongs to, and what the step asks for.
+func _event_context() -> Dictionary:
+	if dish.is_empty() or state not in [State.STEP, State.POURING]:
+		return {"state": State.keys()[state]}
+	return {"state": State.keys()[state], "dish": dish_index + 1, "step": step_index + 1,
+		"target": target.object_id if target != null else ""}
+
+
+## Every trigger press, after ProxyManager has handled it. One that took nothing (and was not
+## a wrong-hand press) is an empty click: the ray was off every item. For the main hand the
+## angle between the ray and the target's centre is kept, to see how near the miss was.
+func _on_trigger(hand: String) -> void:
+	var input: HandInput = hands[hand]
+	if not input.is_tracking():
+		return
+	var aim := input.aim_transform()
+	var o := aim.origin
+	var dir := -aim.basis.z.normalized()
+	if _aims_at_fish(o, dir) and proxies.held[hand] == null:
+		_fish_panic = true
+		critters.call("set_fish_panic", true)
+		sounds.play("plop", 1.6)
+		if state == State.STEP:
+			step_record["fish_clicks"] += 1
+		logger.event("fishbowl", "", hand, "ray", _event_context())
+		return
+	if state != State.STEP or not proxies.active or proxies.held[hand] != null:
+		return
+	if _wrong_hand_frame == Engine.get_process_frames():
+		return
+	var ctx := _event_context()
+	if hand == proxies.preferred_hand:
+		var deg := snappedf(rad_to_deg(dir.angle_to(target.world_bounds_center() - o)), 0.01)
+		step_record["empty_clicks"] += 1
+		(step_record["empty_click_deg"] as Array).append(deg)
+		ctx["target_deg"] = deg
+	else:
+		step_record["pot_empty_clicks"] += 1
+	logger.event("empty_click", "", hand, "ray", ctx)
+
+
+func _aims_at_fish(o: Vector3, dir: Vector3) -> bool:
+	if critters == null:
+		return false
+	var sp: Vector4 = critters.call("fishbowl_sphere")
+	var c := Vector3(sp.x, sp.y, sp.z)
+	var t := (c - o).dot(dir)
+	return t > 0.0 and (o + dir * t).distance_to(c) <= sp.w
+
+
+## The goldfish calms down once no hand points at the bowl any more.
+func _check_fish() -> void:
+	if not _fish_panic:
+		return
+	for h in hands:
+		var input: HandInput = hands[h]
+		if input.is_tracking():
+			var aim := input.aim_transform()
+			if _aims_at_fish(aim.origin, -aim.basis.z.normalized()):
+				return
+	_fish_panic = false
+	critters.call("set_fish_panic", false)
+
+
+## Per frame during a step: tracking loss, frame rate, and the 30 Hz pose stream.
+func _track_step(delta: float) -> void:
+	var l: HandInput = hands["left"]
+	var r: HandInput = hands["right"]
+	if not (l.is_tracking() and r.is_tracking()):
+		step_record["tracking_lost_s"] += delta
+	if delta > 0.0:
+		var fps := 1.0 / delta
+		_fps_sum += fps
+		_fps_n += 1
+		_fps_min = minf(_fps_min, fps)
+	_pose_t -= delta
+	if _pose_t > 0.0:
+		return
+	_pose_t += 1.0 / POSE_HZ
+	if _pose_t < 0.0:
+		_pose_t = 0.0
+	var tag := "%s:%d:%d" % [run_kind, dish_index + 1, step_index + 1]
+	if _camera != null:
+		logger.pose(tag, "head", _camera.global_transform)
+	logger.pose(tag, "left", l.grab_transform())
+	logger.pose(tag, "right", r.grab_transform())
+	logger.pose(tag, "target", target.global_transform)
+	var held: Proxy = proxies.held[proxies.preferred_hand]
+	if held != null:
+		logger.pose(tag, "copy_" + held.source.object_id, held.global_transform)
+	var ap := proxies.anchor_proxy()
+	if ap != null:
+		logger.pose(tag, "copy_pot", ap.global_transform)

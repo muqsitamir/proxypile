@@ -7,6 +7,9 @@ signal hover_changed(target: Node3D)
 var input: HandInput
 var candidates: Callable
 var hovered: Node3D = null
+## Distance from the ray origin to where the last pick() hit its result (-1 for an assisted
+## pick, which hit nothing directly).
+var hit_distance := -1.0
 var enabled := true:
 	set(v):
 		enabled = v
@@ -62,6 +65,9 @@ func _process(_delta: float) -> void:
 	var length := PPConfig.RAY_LENGTH
 	if target != null:
 		length = (target.call("world_bounds_center") - o).dot(dir)
+		# Exact-shape targets: the dot sits where the ray really meets the object.
+		if hit_distance > 0.0 and target.has_method("shape_hit_local"):
+			length = hit_distance
 	global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.BACK), o)
 	_beam.visible = true
 	_beam.scale = Vector3(1, 1, length)
@@ -88,6 +94,7 @@ func pick(o: Vector3, dir: Vector3) -> Node3D:
 	var assisted: Node3D = null
 	var best_angle := INF
 	var end := o + dir * PPConfig.RAY_LENGTH
+	hit_distance = -1.0
 	for c: Node3D in candidates.call():
 		if not c.is_visible_in_tree():
 			continue
@@ -96,11 +103,15 @@ func pick(o: Vector3, dir: Vector3) -> Node3D:
 		var local_origin := inv * o
 		var box := source.local_bounds
 		var hit = local_origin if box.has_point(local_origin) else box.intersects_segment(local_origin, inv * end)
+		# Objects that know their exact shape refine the box hit (e.g. kitchen pantry items).
+		if hit != null and c.has_method("shape_hit_local"):
+			hit = c.call("shape_hit_local", local_origin, inv * end)
 		if hit != null:
 			var depth := o.distance_to(c.global_transform * Vector3(hit))
 			if depth < nearest:
 				best = c
 				nearest = depth
+				hit_distance = depth
 		elif c is Selectable or source.is_anchor:
 			var v: Vector3 = c.call("world_bounds_center") - o
 			var distance := v.length()
@@ -114,6 +125,8 @@ func pick(o: Vector3, dir: Vector3) -> Node3D:
 			if angle <= allowance and angle < best_angle:
 				assisted = c
 				best_angle = angle
+	if best == null:
+		hit_distance = -1.0
 	return best if best != null else assisted
 
 

@@ -196,6 +196,7 @@ func _attach(p: Proxy, hand: String) -> void:
 		var position := _hold_point(input, p.source) - saved.basis * p.hold_anchor()
 		p.grab_offset = input.grab_transform().affine_inverse() * Transform3D(saved.basis, position)
 	p.hand = hand
+	p.spent = false
 	held[hand] = p
 	(rays[hand] as RayPointer).enabled = false
 	p.set_opacity(1.0)
@@ -316,7 +317,7 @@ func _process(delta: float) -> void:
 ## The target whose proxy is in the preferred hand and currently moves the real object, or null.
 func driven_target() -> Selectable:
 	var bp: Proxy = held[preferred_hand]
-	if anchor_proxy() == null or bp == null or bp.source.is_anchor or bp.state == Proxy.State.FLYING:
+	if anchor_proxy() == null or bp == null or bp.source.is_anchor or bp.state == Proxy.State.FLYING or bp.spent:
 		return null
 	return bp.source
 

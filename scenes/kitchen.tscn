@@ -1,8 +1,18 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/kitchen/kitchen_main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/controller.gd" id="2_ctrl"]
 [ext_resource type="Script" path="res://scripts/hand_joints.gd" id="3_hand"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_room.gd" id="4_room"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_island.gd" id="5_island"]
+[ext_resource type="Script" path="res://scripts/kitchen/cook_pot.gd" id="6_pot"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_pantry.gd" id="7_pantry"]
+[ext_resource type="Script" path="res://scripts/kitchen/pantry_item.gd" id="8_item"]
+[ext_resource type="Script" path="res://scripts/kitchen/recipe_board.gd" id="9_board"]
+[ext_resource type="Script" path="res://scripts/kitchen/serving_counter.gd" id="10_counter"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_decor.gd" id="11_decor"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_poster.gd" id="12_poster"]
+[ext_resource type="Script" path="res://scripts/kitchen/kitchen_critters.gd" id="13_critters"]
 
 [sub_resource type="Environment" id="Env_1"]
 background_mode = 1
@@ -36,6 +46,129 @@ transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 3, 0)
 light_color = Color(0.9, 0.93, 1, 1)
 light_energy = 0.35
 shadow_enabled = false
+
+[node name="Kitchen" type="Node3D" parent="."]
+script = ExtResource("4_room")
+
+[node name="Decor" type="Node3D" parent="."]
+script = ExtResource("11_decor")
+
+[node name="Critters" type="Node3D" parent="."]
+script = ExtResource("13_critters")
+
+[node name="Posters" type="Node3D" parent="."]
+
+[node name="PosterWhisk" type="Node3D" parent="Posters"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.465, 1.7, -0.25)
+script = ExtResource("12_poster")
+design = "whisk"
+width = 0.7
+
+[node name="PosterDonut" type="Node3D" parent="Posters"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -3.465, 1.7, 0.95)
+script = ExtResource("12_poster")
+design = "donut"
+width = 0.7
+
+[node name="PosterStir" type="Node3D" parent="Posters"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.465, 1.7, 0.1)
+script = ExtResource("12_poster")
+design = "stir"
+width = 0.7
+
+[node name="PosterCookie" type="Node3D" parent="Posters"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 3.465, 1.7, 1.3)
+script = ExtResource("12_poster")
+design = "cookie"
+width = 0.7
+
+[node name="PosterMini" type="Node3D" parent="Posters"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.25, 1.4, 2.365)
+script = ExtResource("12_poster")
+design = "mini"
+width = 0.5
+
+[node name="PosterBon" type="Node3D" parent="Posters"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 1.55, 1.62, 2.365)
+script = ExtResource("12_poster")
+design = "bon"
+width = 0.75
+
+[node name="PosterChef" type="Node3D" parent="Posters"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.7, 1.62, 2.365)
+script = ExtResource("12_poster")
+design = "chef"
+width = 0.7
+
+[node name="Island" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -2)
+script = ExtResource("5_island")
+
+[node name="Pot" type="Node3D" parent="Island"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.765, 0)
+script = ExtResource("6_pot")
+
+[node name="Pantry" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.08)
+script = ExtResource("7_pantry")
+
+[node name="Spaghetti" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -0.84, 1.5, 0.06)
+script = ExtResource("8_item")
+item_id = "pasta"
+
+[node name="Lemon" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, -0.42, 1.5, 0.06)
+script = ExtResource("8_item")
+item_id = "lemon"
+
+[node name="RedOnion" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.999848, 0, 0.017452, 0, 1, 0, -0.017452, 0, 0.999848, 0, 1.5, 0.06)
+script = ExtResource("8_item")
+item_id = "onion"
+
+[node name="Basil" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.994522, 0, -0.104528, 0, 1, 0, 0.104528, 0, 0.994522, 0.42, 1.5, 0.06)
+script = ExtResource("8_item")
+item_id = "basil"
+
+[node name="Salt" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.97437, 0, -0.224951, 0, 1, 0, 0.224951, 0, 0.97437, 0.84, 1.5, 0.06)
+script = ExtResource("8_item")
+item_id = "salt"
+
+[node name="Cheese" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -0.84, 1.05, 0.06)
+script = ExtResource("8_item")
+item_id = "cheese"
+
+[node name="OliveOil" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.99863, 0, 0.052336, 0, 1, 0, -0.052336, 0, 0.99863, -0.42, 1.05, 0.06)
+script = ExtResource("8_item")
+item_id = "olive_oil"
+
+[node name="BlackPepper" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, 0, 1.05, 0.06)
+script = ExtResource("8_item")
+item_id = "pepper"
+
+[node name="TomatoSauce" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.981627, 0, -0.190809, 0, 1, 0, 0.190809, 0, 0.981627, 0.42, 1.05, 0.06)
+script = ExtResource("8_item")
+item_id = "tomato"
+
+[node name="Chicken" type="Node3D" parent="Pantry"]
+transform = Transform3D(0.978148, 0, 0.207912, 0, 1, 0, -0.207912, 0, 0.978148, 0.84, 1.05, 0.06)
+script = ExtResource("8_item")
+item_id = "chicken"
+
+[node name="RecipeBoard" type="Node3D" parent="."]
+transform = Transform3D(0.863779, 0, 0.503871, 0, 1, 0, -0.503871, 0, 0.863779, -1.05, 1.32, -1.8)
+script = ExtResource("9_board")
+
+[node name="ServingCounter" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.3, 0, -2)
+script = ExtResource("10_counter")
 
 [node name="XROrigin3D" type="XROrigin3D" parent="."]
 

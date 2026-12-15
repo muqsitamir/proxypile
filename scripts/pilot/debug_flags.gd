@@ -1,3 +1,4 @@
+@tool
 class_name DebugFlags
 extends RefCounted
 ## Effects that can be switched off for on-headset debugging without a rebuild:

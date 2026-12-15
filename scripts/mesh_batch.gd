@@ -1,3 +1,4 @@
+@tool
 class_name MeshBatch
 extends RefCounted
 ## Collects coloured boxes, cylinders, spheres and quads into a single mesh, so a whole

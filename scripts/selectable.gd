@@ -1,3 +1,4 @@
+@tool
 class_name Selectable
 extends Node3D
 ## Something the participant can select from afar with the ray and manipulate through a proxy.
@@ -53,6 +54,12 @@ func update_bounds(outline: Mesh = null) -> void:
 ## Meshes a proxy copies. Defaults to `parts`.
 func proxy_parts() -> Array[MeshInstance3D]:
 	return parts
+
+
+## Opacity of this object's mini copy (1 = solid). See-through copies let the participant
+## see what is behind them; solid ones are easier to recognise.
+func proxy_alpha() -> float:
+	return PPConfig.PROXY_ALPHA
 
 
 ## Mesh whose silhouette the proxy halo follows; null draws a box.

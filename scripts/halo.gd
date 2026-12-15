@@ -1,3 +1,4 @@
+@tool
 class_name Halo
 extends MeshInstance3D
 ## Outline halo: a back-face box shell around an object's local bounds (see outline.gdshader).

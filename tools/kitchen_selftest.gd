@@ -63,39 +63,62 @@ func _check_data() -> void:
 				var dist := Vector3(c.r - reserved.r, c.g - reserved.g, c.b - reserved.b).length()
 				check(dist > 0.25, "%s %s colour is not a halo colour" % [id, key])
 		check(KitchenData.mirror_item(KitchenData.mirror_item(id)) == id, "mirror of the mirror of %s is itself" % id)
-	var dishes := KitchenData.dishes()
-	check(dishes.size() == 4, "four dishes")
-	var order := []
-	for d: Dictionary in dishes:
-		order.append("%s %s" % [d["technique"], d["clutter"]])
-	check(order == ["T easy", "T hard", "P easy", "P hard"], "dish order is T easy, T hard, P easy, P hard (%s)" % str(order))
-	for d: Dictionary in dishes:
-		var steps: Array = d["steps"]
-		var used := {}
-		for id in steps:
-			used[id] = true
-		var easy: bool = d["clutter"] == "easy"
-		check(steps.size() == (8 if easy else 15), "%s has %d steps" % [d["name"], steps.size()])
-		check(used.size() == (5 if easy else 10), "%s uses %d items" % [d["name"], used.size()])
-		check(steps.size() <= KitchenData.POURS.size(), "%s has a pour spot per step" % d["name"])
-		for i in steps.size() - 1:
-			check(steps[i] != steps[i + 1], "%s never repeats an item twice in a row" % d["name"])
-	# The permanent dishes mirror the temporary ones, so both face the same distances.
-	for k in 2:
-		var t: Array = dishes[k]["steps"]
-		var p: Array = dishes[k + 2]["steps"]
+	# Recipes: per clutter level a recipe and its mirror image.
+	var recipes := KitchenData.recipes()
+	check(recipes.size() == 4, "four recipes")
+	for r: Dictionary in recipes:
+		_check_dish_shape(r)
+	for k in [0, 2]:
+		var t: Array = recipes[k]["steps"]
+		var p: Array = recipes[k + 1]["steps"]
 		for i in t.size():
 			var st := KitchenData.spot(t[i])
-			var sp := KitchenData.spot(p[i])
-			check(sp == Vector2i(4 - st.x, 1 - st.y), "P step %d mirrors T step %d" % [i + 1, i + 1])
-			var dt := EYE.distance_to(KitchenRoom.item_home(st.x, st.y))
-			var dp := EYE.distance_to(KitchenRoom.item_home(sp.x, sp.y))
-			check(absf(dt - dp) < 0.35, "mirrored steps are at similar distances (%.2f vs %.2f)" % [dt, dp])
-	# Easy dishes of T and P use different items, so P easy does not reuse what T easy taught.
-	var te: Array = dishes[0]["steps"]
-	var pe: Array = dishes[2]["steps"]
-	for id in te:
-		check(not pe.has(id), "easy dishes use different items (%s)" % id)
+			check(KitchenData.spot(p[i]) == Vector2i(4 - st.x, 1 - st.y), "%s step %d mirrors %s" % [recipes[k + 1]["name"], i + 1, recipes[k]["name"]])
+	for id in recipes[0]["steps"]:
+		check(not (recipes[1]["steps"] as Array).has(id), "the two easy recipes use different items (%s)" % id)
+	# Mirrored items stand at similar distances, wherever they are in the scene.
+	for id: String in KitchenData.ITEMS:
+		var dt := EYE.distance_to((lab.by_id[id] as PantryItem).home.origin)
+		var dp := EYE.distance_to((lab.by_id[KitchenData.mirror_item(id)] as PantryItem).home.origin)
+		check(absf(dt - dp) < 0.35, "%s and its mirror are at similar distances (%.2f vs %.2f)" % [id, dt, dp])
+	# Trials: every condition once, random order, shuffled steps, same seed = same plan.
+	var orders := {}
+	var first_items := {}
+	for seed in range(1, 41):
+		var plan := KitchenData.trial_plan(seed)
+		var conds := []
+		var names := {}
+		for d: Dictionary in plan:
+			conds.append("%s %s" % [d["technique"], d["clutter"]])
+			names[d["name"]] = true
+			_check_dish_shape(d)
+		var sorted := conds.duplicate()
+		sorted.sort()
+		check(sorted == ["P easy", "P hard", "T easy", "T hard"], "seed %d: each condition once (%s)" % [seed, str(conds)])
+		check(names.size() == 4, "seed %d: four different recipes" % seed)
+		orders[str(conds)] = true
+		first_items[plan[0]["steps"][0]] = true
+	check(orders.size() >= 10, "trial orders vary between runs (%d different in 40)" % orders.size())
+	check(first_items.size() >= 4, "step orders vary between runs")
+	check(str(KitchenData.trial_plan(7)) == str(KitchenData.trial_plan(7)), "the same seed gives the same plan")
+	# Tutorial: 2 temporary steps, then permanent steps that reuse an item.
+	var tut := KitchenData.tutorial_plan()
+	check(tut.size() == 2 and tut[0]["technique"] == "T" and tut[1]["technique"] == "P", "tutorial: temporary then permanent")
+	check((tut[0]["steps"] as Array).size() == 2, "tutorial: two temporary steps")
+	var tp: Array = tut[1]["steps"]
+	check(tp.size() <= 3 and tp.slice(1).has(tp[0]), "tutorial: permanent part reuses an item")
+
+
+func _check_dish_shape(d: Dictionary) -> void:
+	var steps: Array = d["steps"]
+	var used := {}
+	for id in steps:
+		used[id] = true
+	var easy: bool = d["clutter"] == "easy"
+	check(steps.size() == (8 if easy else 15), "%s has %d steps" % [d["name"], steps.size()])
+	check(used.size() == (5 if easy else 10), "%s uses %d items" % [d["name"], used.size()])
+	for i in steps.size() - 1:
+		check(steps[i] != steps[i + 1], "%s never has the same item twice in a row" % d["name"])
 
 
 func _blocked(from: Vector3, to: Vector3, boxes: Array, ignore: AABB = AABB()) -> bool:
@@ -108,18 +131,18 @@ func _blocked(from: Vector3, to: Vector3, boxes: Array, ignore: AABB = AABB()) -
 
 
 func _board_box() -> AABB:
-	var p := KitchenRoom.BOARD_POS
-	var s := KitchenRoom.BOARD_SIZE
-	var yaw := atan2(-p.x, -p.z)
-	var b := Basis(Vector3.UP, yaw)
-	var box := AABB(p + b * Vector3(-s.x / 2 - 0.04, -s.y / 2 - 0.05, -0.02), Vector3.ZERO)
-	box = box.expand(p + b * Vector3(s.x / 2 + 0.04, s.y / 2 + 0.05, 0.02))
-	box = box.expand(p + b * Vector3(-s.x / 2 - 0.04, s.y / 2 + 0.05, 0.02))
-	return box.expand(p + b * Vector3(s.x / 2 + 0.04, -s.y / 2 - 0.05, -0.02))
+	return lab.board.world_box()
 
 
 func _check_layout() -> void:
-	var boxes: Array = lab.room.blockers.duplicate()
+	var boxes: Array = []
+	for piece: KitchenPiece in [lab.room, lab.island, lab.pantry, lab.counter]:
+		boxes.append_array(piece.world_blockers())
+	check(lab.items.size() == 10, "the scene's pantry holds 10 items (%d)" % lab.items.size())
+	var ids := {}
+	for it in lab.items:
+		check(not ids.has(it.object_id), "each item appears once in the pantry (%s)" % it.object_id)
+		ids[it.object_id] = true
 	var pot := lab.pot.global_transform * lab.pot.local_bounds
 	var board := _board_box()
 	for it in lab.items:
@@ -127,33 +150,58 @@ func _check_layout() -> void:
 		var d := EYE.distance_to(c)
 		var size_deg := rad_to_deg(2.0 * atan(it.bounds_radius / d))
 		check(size_deg < 7.0, "%s looks small (%.1f deg)" % [it.object_id, size_deg])
-		check(d > 3.0 and d < 4.5, "%s is out of reach in the pantry (%.2f m)" % [it.object_id, d])
+		check(d > 3.0 and d < 5.5, "%s is out of reach in the pantry (%.2f m)" % [it.object_id, d])
 		var top := it.home * Vector3(0, it.height * 0.7, 0)
 		check(not _blocked(EYE, top, boxes + [pot, board]), "%s is visible from the seat" % it.object_id)
 		check(it.half_width < 0.15, "%s is narrower than its shelf spot" % it.object_id)
 	var cc := lab.pot.world_bounds_center()
 	check(EYE.distance_to(cc) > 1.6, "pot is out of reach")
 	check(not _blocked(EYE, cc, boxes + [board]), "pot is visible from the seat")
-	check(not _blocked(EYE, KitchenRoom.BOARD_POS, boxes), "recipe board is visible from the seat")
-	# Every pour pose: mouth over the pot, item clear of the rim, goal visible.
-	for d: Dictionary in KitchenData.dishes():
-		var steps: Array = d["steps"]
-		for i in steps.size():
-			var it: PantryItem = lab.by_id[steps[i]]
-			var g := KitchenData.pour_pose(KitchenData.POURS[i], it.height, it.half_width, d["mirror"])
-			var mouth := g * it.mouth_local()
-			var tag := "%s pour %d (%s)" % [d["name"], i + 1, it.object_id]
-			check(Vector2(mouth.x, mouth.z).length() < CookPot.CONTENT_R - 0.06, tag + ": mouth is over the pot")
-			check(mouth.y > CookPot.RIM_Y + 0.03, tag + ": mouth is above the rim")
-			# Lowest corner of the item's box stays above the rim.
-			var aabb := it.local_bounds
-			var low := INF
-			for k in 8:
-				low = minf(low, (g * aabb.get_endpoint(k)).y)
-			check(low > CookPot.RIM_Y - 0.005, tag + ": item clears the rim (low %.3f)" % low)
-			check(g.basis.y.normalized().y < -0.3, tag + ": item tips downward")
-			var world := lab.pot.global_transform * g * it.bounds_center
-			check(not _blocked(EYE, world, boxes + [board]), tag + ": goal is visible from the seat")
+	check(not _blocked(EYE, lab.board.global_position, boxes), "recipe board is visible from the seat")
+	var to_seat := (EYE - lab.board.global_position).normalized()
+	check(lab.board.global_transform.basis.z.normalized().dot(to_seat) > 0.8, "recipe board faces the seat")
+	# Selection: only the item itself. A ray just past an item's edge selects nothing.
+	var ray := pm.rays["right"] as RayPointer
+	for it in lab.items:
+		var c := it.world_bounds_center()
+		var hit := ray.pick(EYE, (c - EYE).normalized())
+		check(hit == it, "pointing at the middle of the %s selects it" % it.object_id)
+		var edge := it.global_transform * Vector3(it.local_bounds.end.x + 0.025, it.bounds_center.y, it.bounds_center.z)
+		check(ray.pick(EYE, (edge - EYE).normalized()) == null, "just beside the %s selects nothing" % it.object_id)
+		# Inside the bounding box but off the item itself (an empty top corner) selects nothing.
+		var b := it.local_bounds
+		var corner := it.global_transform * Vector3(b.end.x - 0.004, b.end.y - 0.004, b.get_center().z)
+		var corner_hit := ray.pick(EYE, (corner - EYE).normalized())
+		var exact_box := it.object_id in ["pasta"] # a box fills its own corners
+		check(corner_hit == null or exact_box, "the empty corner of the %s's box selects nothing" % it.object_id)
+	# Picking cost: the exact-shape test runs only for items whose box the ray hits.
+	var t0 := Time.get_ticks_usec()
+	for k in 100:
+		ray.pick(EYE, ((lab.by_id["onion"] as PantryItem).world_bounds_center() - EYE).normalized())
+	var per_pick_ms := (Time.get_ticks_usec() - t0) / 100000.0
+	print("  pick on an item: %.3f ms" % per_pick_ms)
+	check(per_pick_ms < 2.0, "picking is cheap enough (%.3f ms)" % per_pick_ms)
+	check(EYE.distance_to((lab.by_id["onion"] as PantryItem).home.origin) > 5.0, "the pantry is over 5 m away")
+	# Every pour pose: steps are shuffled, so any item can meet any pour spot (both hands).
+	for it in lab.items:
+		for i in KitchenData.POURS.size():
+			for mirror in [false, true]:
+				var g := KitchenData.pour_pose(KitchenData.POURS[i], it.height, it.half_width, mirror)
+				var side := (g * it.bounds_center).x * (-1.0 if mirror else 1.0)
+				check(side > 0.05, "%s at pour %d: on the main hand's side of the pot" % [it.object_id, i + 1])
+				check(g.basis.z.normalized().z > 0.6, "%s at pour %d: front turned to the seat" % [it.object_id, i + 1])
+				var mouth := g * it.mouth_local()
+				var tag := "%s at pour %d%s" % [it.object_id, i + 1, " (left-handed)" if mirror else ""]
+				check(Vector2(mouth.x, mouth.z).length() < CookPot.CONTENT_R - 0.06, tag + ": mouth is over the pot")
+				check(mouth.y > CookPot.RIM_Y + 0.03, tag + ": mouth is above the rim")
+				var aabb := it.local_bounds
+				var low := INF
+				for k in 8:
+					low = minf(low, (g * aabb.get_endpoint(k)).y)
+				check(low > CookPot.RIM_Y - 0.005, tag + ": item clears the rim (low %.3f)" % low)
+				check(g.basis.y.normalized().y < -0.3, tag + ": item tips downward")
+				var world := lab.pot.global_transform * g * it.bounds_center
+				check(not _blocked(EYE, world, boxes + [board]), tag + ": goal is visible from the seat")
 
 
 func _ensure_pot() -> void:
@@ -169,18 +217,45 @@ func _take(it: PantryItem, how := "ray") -> void:
 		rg.global_transform = Transform3D(Basis.IDENTITY, parked.world_bounds_center())
 		(pm.rays["right"] as RayPointer)._set_hover(null)
 	else:
-		rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.2, 1.0, -0.35))
+		# Pointing from low and close, clear of the parked copies' arc (so no touch grab).
+		rg.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.25, 0.7, -0.1))
 		(pm.rays["right"] as RayPointer)._set_hover(it)
 	pm._on_grab_started("right")
+	if how != "touch":
+		check(pm.held_proxy("right") != null, "%s: pointing at it takes it at once" % it.object_id)
 	var bp := pm.held_proxy("right")
 	if bp != null and bp.state == Proxy.State.FLYING:
 		await _wait(0.35)
 
 
-func _pour(off := Transform3D.IDENTITY) -> void:
+func _pour(off := Transform3D.IDENTITY, inside := true) -> void:
 	var ap := pm.anchor_proxy()
 	var bp := pm.held_proxy("right")
 	rg.global_transform = ap.global_transform * lab.goal * off * bp.grab_offset.affine_inverse()
+	if inside:
+		# In the outline: it pours in by itself, still in hand.
+		await _wait(KitchenLab.AUTO_POUR_S + 0.1)
+		check(lab.state == KitchenLab.State.POURING, "holding it in the outline pours it in without letting go")
+		if lab.technique == "T":
+			check(pm.held_proxy("right") == null, "temporary: the copy leaves the hand when it pours in")
+			pm._on_grab_ended("right") # the trigger comes up later: nothing happens
+			return
+		check(pm.held_proxy("right") == bp, "permanent: the hand keeps the copy after it pours in")
+		check(bp.spent and pm.driven_target() == null, "permanent: the kept copy no longer moves the real item")
+		var it: PantryItem = bp.source
+		# Move the copy out of the way while still holding it; the real item must not follow.
+		var before := it.global_transform
+		rg.global_transform = rg.global_transform.translated(Vector3(0.15, 0.1, 0.05))
+		await process_frame
+		await process_frame
+		check(not lab.ghost.visible, "permanent: no outline for the used copy")
+		pm._on_grab_ended("right")
+		await process_frame
+		check(bp.state == Proxy.State.PARKED and bp.spent, "permanent: the used copy parks where it is let go")
+		check(lab.state == KitchenLab.State.POURING, "permanent: letting go of the used copy changes nothing")
+		check(it.global_transform.origin.distance_to(before.origin) < 0.05 or lab._pour.get("item") == it,
+			"permanent: the real item is left to the pour")
+		return
 	await process_frame
 	await process_frame
 	pm._on_grab_ended("right")
@@ -189,6 +264,51 @@ func _pour(off := Transform3D.IDENTITY) -> void:
 
 ## Cooks the current dish. Temporary: every item pointed at. Permanent: a parked copy is
 ## used whenever there is one (by touch on odd steps, by pointing on even ones).
+var _clicks_checked := false
+
+
+## Real trigger presses (HandInput.grab_started with a tracked aim): a press on nothing is an
+## empty click with its miss angle; a press on the goldfish bowl panics the fish until the
+## aim leaves the bowl; neither takes a copy.
+func _check_clicks() -> void:
+	var inp: HandInput = pm.hands["right"]
+	var aim := main.get_node("XROrigin3D/RightAim") as Node3D
+	var saved := aim.global_transform
+	inp.simulate_tracking = true
+	var before: int = lab.step_record["empty_clicks"]
+	aim.global_transform = Transform3D(Basis.looking_at(Vector3(0.3, 1.0, 0.2)), Vector3(0.25, 0.9, 0.0))
+	inp.grab_started.emit()
+	check(lab.step_record["empty_clicks"] == before + 1, "a trigger press on nothing counts as an empty click")
+	check((lab.step_record["empty_click_deg"] as Array).back() > 30.0, "the empty click keeps how far off the target it was")
+	check(pm.held_proxy("right") == null, "an empty click takes nothing")
+	inp.grab_ended.emit()
+	var crit := main.get_node("Critters")
+	var bowl: Vector4 = crit.fishbowl_sphere()
+	var o := Vector3(0.25, 1.0, 0.0)
+	aim.global_transform = Transform3D(Basis.looking_at(Vector3(bowl.x, bowl.y, bowl.z) - o), o)
+	inp.grab_started.emit()
+	check(lab._fish_panic and crit._panic, "pressing the trigger on the goldfish bowl panics the fish")
+	check(lab.step_record["fish_clicks"] == 1 and lab.step_record["empty_clicks"] == before + 1,
+		"a bowl press is counted as a fish click, not an empty click")
+	check(pm.held_proxy("right") == null, "the bowl gives no copy")
+	inp.grab_ended.emit()
+	await process_frame
+	check(crit._panic, "the fish keeps panicking while the bowl is aimed at")
+	aim.global_transform = saved
+	inp.simulate_tracking = false
+	await process_frame
+	check(not crit._panic, "the fish calms once the aim leaves the bowl")
+	inp.simulate_tracking = true
+	aim.global_transform = Transform3D(Basis.looking_at(Vector3(0.3, 1.0, 0.2)), Vector3(0.25, 0.9, 0.0))
+	await process_frame
+	check(not crit._panic, "the fish stays calm when the aim is elsewhere")
+	print("  click checks ran")
+	inp.simulate_tracking = false
+	aim.global_transform = saved
+	check(lab.step_record.has("shelf_distance_m") and float(lab.step_record["shelf_distance_m"]) > 5.0,
+		"the step logs the distance to its target (%s m)" % str(lab.step_record.get("shelf_distance_m")))
+
+
 func _cook(d: Dictionary) -> void:
 	var steps: Array = d["steps"]
 	var perm: bool = d["technique"] == "P"
@@ -196,12 +316,15 @@ func _cook(d: Dictionary) -> void:
 	for i in steps.size():
 		var it := lab.target
 		check(it.object_id == steps[i], "%s step %d targets %s" % [d["name"], i + 1, steps[i]])
+		if not _clicks_checked:
+			_clicks_checked = true
+			await _check_clicks()
 		var parked := pm.proxy_for(it)
 		var reuse := steps.slice(0, i).has(steps[i])
 		if perm:
 			check((parked != null) == reuse, "%s step %d: a parked copy exists only for a reused item" % [d["name"], i + 1])
 			if reuse:
-				check(lab._hint().contains("floating near you"), "%s step %d: hint mentions the floating copy" % [d["name"], i + 1])
+				check(lab._hint().contains("floating copy"), "%s step %d: hint mentions the floating copy" % [d["name"], i + 1])
 		else:
 			check(parked == null, "%s step %d: no copy left from before" % [d["name"], i + 1])
 		check(not lab.ghost.visible, "%s step %d: no outline before the item is in hand" % [d["name"], i + 1])
@@ -211,8 +334,16 @@ func _cook(d: Dictionary) -> void:
 		check(pm.driven_target() == it, "%s step %d: the mini copy moves the real item" % [d["name"], i + 1])
 		check(lab.ghost.visible, "%s step %d: outline shows once the right item is held" % [d["name"], i + 1])
 		await _pour(Transform3D(Basis(Vector3.RIGHT, deg_to_rad(5.0)), Vector3(0.004, 0, 0)))
-		check(lab.state == KitchenLab.State.POURING, "%s step %d: letting go in the outline adds it" % [d["name"], i + 1])
+		check(lab.state == KitchenLab.State.POURING, "%s step %d: holding it in the outline adds it" % [d["name"], i + 1])
 		check(lab.board_marks[i].text == "✓", "%s step %d: ticked on the board" % [d["name"], i + 1])
+		if perm:
+			# A person parks each copy somewhere of its own; spread them on an arc.
+			var slots := {"pasta": 0, "lemon": 1, "onion": 2, "basil": 3, "salt": 4, "cheese": 5, "olive_oil": 6,
+				"pepper": 7, "tomato": 8, "chicken": 9}
+			var a := -1.2 + 0.27 * int(slots[it.object_id])
+			var pp := pm.proxy_for(it)
+			if pp != null and pp.state == Proxy.State.PARKED:
+				pp.global_position = Vector3(sin(a) * 0.55, 0.95 + 0.12 * (int(slots[it.object_id]) % 2), -cos(a) * 0.55)
 		if perm and i == 0:
 			pm._on_grab_ended("left")
 			check(pm.anchor_proxy() != null and pm.anchor_proxy().state == Proxy.State.PARKED, "permanent: the pot copy parks")
@@ -220,24 +351,81 @@ func _cook(d: Dictionary) -> void:
 	check(lab.state == KitchenLab.State.SERVED, "%s is served" % d["name"])
 
 
+## Cooks every dish of the current run; checks far selections per dish. `extra_first`
+## counts selections the caller already made on the first dish (wrong item, miss).
+func _run_dishes(extra_first: int) -> void:
+	var dishes := lab.dishes
+	for k in dishes.size():
+		var d: Dictionary = dishes[k]
+		if k > 0:
+			check(lab.state == KitchenLab.State.BRIEF and lab.dish_index == k, "%s: briefing for dish %d" % [lab.run_kind, k + 1])
+			check(pm.proxies.is_empty(), "copies are cleared between dishes")
+			lab.confirm()
+		check(pm.mode == d["technique"], "%s dish %d uses %s copies" % [lab.run_kind, k + 1, d["technique"]])
+		await _cook(d)
+		var s: Dictionary = lab.part_summaries[k]
+		var n: int = (d["steps"] as Array).size()
+		var uniq := {}
+		for id in d["steps"]:
+			uniq[id] = true
+		var expect := 1 + (n if d["technique"] == "T" else uniq.size()) + (extra_first if k == 0 else 0)
+		check(int(s["far_selections"]) == expect, "%s: far selections %d (expected %d)" % [d["name"], s["far_selections"], expect])
+		if d["technique"] == "P":
+			check(int(s["touch_grabs"]) + int(s["parked_ray_grabs"]) == n - uniq.size(), "%s: every reuse came from a parked copy" % d["name"])
+		await _wait(KitchenLab.SERVED_PAUSE_S + 0.2)
+	await _wait(KitchenLab.RETURN_S)
+	check(lab.state == KitchenLab.State.FINISHED, "%s: finished card" % lab.run_kind)
+	check(lab._plates.size() == dishes.size(), "%s: a plate per dish on the counter" % lab.run_kind)
+	var stamped := 0
+	for t in lab.counter._tickets:
+		stamped += 1 if t.get_child_count() > 3 else 0
+	check(stamped == dishes.size(), "%s: every ticket is stamped served (%d)" % [lab.run_kind, stamped])
+	var data = JSON.parse_string(FileAccess.get_file_as_string(lab.logger.path))
+	check(data is Dictionary and data["kind"] == lab.run_kind and data["parts"].size() == dishes.size(),
+		"%s log has %d dishes (%s)" % [lab.run_kind, dishes.size(), lab.logger.path])
+	# Every promised measure is in each step record and in the steps table.
+	var total_steps := 0
+	if data is Dictionary:
+		for part: Dictionary in data["parts"]:
+			for st: Dictionary in part["steps"]:
+				total_steps += 1
+				for key in ["time_s", "selected_s", "manip_s", "first_hover_s", "target_path", "far_selections",
+						"wrong_grabs", "empty_clicks", "wrong_hand", "misses", "pos_error_mm", "angle_error_deg",
+						"shelf_distance_m", "target_span_deg", "fps_mean", "tracking_lost_s", "copies_standing"]:
+					if not st.has(key):
+						check(false, "%s log step lacks %s" % [lab.run_kind, key])
+				if st["target_path"] == "":
+					check(false, "%s log step %s has no target path" % [lab.run_kind, st["step"]])
+			check(part.has("summary") and part["summary"].has("empty_clicks"), "%s part has a summary" % lab.run_kind)
+	var base: String = lab.logger.path.trim_suffix(".json")
+	var csv := FileAccess.get_file_as_string(base + "_steps.csv").strip_edges().split("\n")
+	check(csv.size() == total_steps + 1 and csv[0].begins_with("run,position"),
+		"%s steps table has a header and %d rows (%d lines)" % [lab.run_kind, total_steps, csv.size()])
+	var poses := FileAccess.get_file_as_string(base + "_poses.csv").strip_edges().split("\n")
+	check(poses.size() > 10 and poses[1].contains(",head,"), "%s pose stream is written (%d lines)" % [lab.run_kind, poses.size()])
+
+
 func _play() -> void:
-	check(lab.state == KitchenLab.State.INTRO, "starts at the intro card")
-	check(not pm.active, "no grabbing on the intro card")
+	check(lab.state == KitchenLab.State.MENU, "starts at the menu")
+	check(not pm.active, "no grabbing on the menu")
+	check(lab.card.label.text.contains("Tutorial") and lab.card.label.text.contains("Trial"), "menu offers tutorial and trial")
 	for it in lab.items:
 		check(it.task_halo.a == 0.0, "%s has no highlight" % it.object_id)
+
+	# --- Tutorial (A on the menu) ---
 	lab.confirm()
-	check(lab.state == KitchenLab.State.BRIEF and lab.technique == "T", "intro -> temporary briefing")
+	check(lab.run_kind == "tutorial" and lab.state == KitchenLab.State.BRIEF and lab.technique == "T", "A -> tutorial, temporary first")
+	check(lab.counter._tickets.size() == 2, "an order ticket per tutorial dish")
+	check(lab.card.label.text.split("\n").size() <= 16, "tutorial card is short")
 	lab.confirm()
 	check(lab.state == KitchenLab.State.STEP and lab.step_index == 0 and pm.active, "briefing -> first step")
-	check(pm.mode == "T", "first dish uses temporary copies")
 	for it in lab.items:
 		check(it.task_halo.a == 0.0, "%s is not highlighted during a step" % it.object_id)
 	check(lab.pot.task_halo.a == 0.0, "the pot is not highlighted during a step")
-
 	# Wrong item first: message names both, no outline, then a miss.
 	_ensure_pot()
 	check(lab._hint().contains("Find the"), "hint names the item without saying where it is")
-	var wrong: PantryItem = lab.by_id["paprika"] if lab.target.object_id != "paprika" else lab.by_id["salt"]
+	var wrong: PantryItem = lab.by_id["lemon"] if lab.target.object_id != "lemon" else lab.by_id["salt"]
 	await _take(wrong)
 	await process_frame
 	await process_frame
@@ -248,40 +436,23 @@ func _play() -> void:
 	check(wrong.global_transform.is_equal_approx(wrong.home), "a let-go item floats back to the shelf")
 	check(pm.proxy_for(wrong) == null, "temporary: a let-go copy vanishes")
 	await _take(lab.target)
-	await _pour(Transform3D(Basis(Vector3.RIGHT, 0.9), Vector3(0.1, 0.1, 0)))
+	await _pour(Transform3D(Basis(Vector3.RIGHT, 0.9), Vector3(0.1, 0.1, 0)), false)
 	check(lab.state == KitchenLab.State.STEP and lab.step_index == 0, "a miss does not add the item")
 	check(int(lab.step_record["misses"]) == 1 and int(lab.step_record["wrong_grabs"]) == 1, "miss and wrong grab are counted")
-
-	var dishes := lab.dishes
-	for k in dishes.size():
-		var d: Dictionary = dishes[k]
-		if k > 0:
-			check(lab.state == KitchenLab.State.BRIEF and lab.dish_index == k, "briefing for dish %d" % (k + 1))
-			check(pm.proxies.is_empty(), "copies are cleared between dishes")
-			lab.confirm()
-			check(pm.mode == d["technique"], "dish %d uses %s copies" % [k + 1, d["technique"]])
-		await _cook(d)
-		var s: Dictionary = lab.part_summaries[k]
-		var n: int = (d["steps"] as Array).size()
-		var uniq := {}
-		for id in d["steps"]:
-			uniq[id] = true
-		if d["technique"] == "T":
-			# Pot once, plus every step (dish 1 also the wrong item and the missed pour).
-			var expect := 1 + n + (2 if k == 0 else 0)
-			check(int(s["far_selections"]) == expect, "%s: far selections %d (expected %d)" % [d["name"], s["far_selections"], expect])
-		else:
-			var expect := 1 + uniq.size()
-			check(int(s["far_selections"]) == expect, "%s: far selections %d (expected %d)" % [d["name"], s["far_selections"], expect])
-			check(int(s["touch_grabs"]) + int(s["parked_ray_grabs"]) == n - uniq.size(), "%s: every reuse came from a parked copy" % d["name"])
-		await _wait(KitchenLab.SERVED_PAUSE_S + 0.2)
-	await _wait(KitchenLab.RETURN_S)
-	for it in lab.items:
-		check(it.global_transform.is_equal_approx(it.home), "at the end, %s is back on the shelf" % it.object_id)
-	check(lab.state == KitchenLab.State.FINISHED, "finished card after four dishes")
-	check(lab._plates.size() == 4, "four plates on the serving counter")
-	check(FileAccess.file_exists(lab.logger.path), "pilot log written to %s" % lab.logger.path)
-	var data = JSON.parse_string(FileAccess.get_file_as_string(lab.logger.path))
-	check(data is Dictionary and data["parts"].size() == 4 and data["parts"][1]["steps"].size() == 15, "log has 4 dishes")
+	await _run_dishes(2)
+	var tut_log := lab.logger.path
 	lab.confirm()
-	check(lab.state == KitchenLab.State.INTRO and lab._plates.is_empty(), "A restarts from the intro")
+	check(lab.state == KitchenLab.State.MENU and lab._plates.is_empty(), "A after the tutorial returns to the menu")
+
+	# --- Trial (B on the menu) with a fixed seed ---
+	lab.start_trial(1234)
+	check(lab.run_kind == "trial" and lab.state == KitchenLab.State.BRIEF and lab.dishes.size() == 4, "B -> trial of four dishes")
+	check(lab.logger.path != tut_log, "the trial gets its own log file")
+	check(str(lab.dishes) == str(KitchenData.trial_plan(1234)), "the trial follows the plan for its seed")
+	lab.confirm()
+	await _run_dishes(0)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(lab.logger.path))
+	check(data is Dictionary and int(data["seed"]) == 1234 and data["order"].size() == 4, "trial log stores the seed and order")
+	check(lab.card.label.text.split("\n").size() <= 6, "end card is short")
+	lab.confirm()
+	check(lab.state == KitchenLab.State.MENU and lab._plates.is_empty(), "A returns to the menu")

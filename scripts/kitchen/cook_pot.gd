@@ -1,6 +1,7 @@
+@tool
 class_name CookPot
 extends Selectable
-## The anchor: a steel stock pot on the stove. What is inside changes colour as ingredients
+## The anchor: a steel stock pot on the stove (a child of the Island node in the scene). What is inside changes colour as ingredients
 ## go in. Origin at the centre of the pot's base. Bubbles are decoration (not parts), so the
 ## mini pot shows only the pot and its contents.
 
@@ -91,6 +92,8 @@ func surface_below(p: Vector3) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if Engine.is_editor_hint():
+		return
 	excitement = maxf(0.0, excitement - delta * 0.6)
 	var speed := 0.4 + excitement * 1.5
 	for i in _bubbles.size():
