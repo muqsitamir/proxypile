@@ -10,7 +10,7 @@ There are three ways to try the project. The first is the easiest.
 
 ### 1. Play it on a Quest (about 5 minutes)
 
-You need a Meta Quest 3 or 3S with **Developer Mode** turned on (Meta Horizon phone app → Devices → Headset settings → Developer Mode), a USB-C cable, and the file **`ProxyPile.apk`** (ask us for it, or build it with option 3).
+You need a Meta Quest 3 or 3S with **Developer Mode** turned on (Meta Horizon phone app → Devices → Headset settings → Developer Mode), a USB-C cable, and the app file **[`apk/ProxyPile.apk`](apk/ProxyPile.apk)** (version 0.17.0; on GitHub, open it and click **Download raw file**). You don't need to build anything.
 
 1. Install **Meta Quest Developer Hub** on your computer (free from Meta's developer website, for Mac and Windows) and sign in.
 2. Connect the headset with the cable. Put it on and choose **Allow** when it asks about USB debugging.

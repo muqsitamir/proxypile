@@ -32,3 +32,6 @@ docs/ProxyPile_kitchen_questionnaire-7point_*.pdf
 
 # Demo recordings (large videos)
 docs/demo/
+
+# The ready-to-install Quest app (for reviewers)
+!apk/ProxyPile.apk
