@@ -14,6 +14,11 @@ var _part := {}
 var _t0 := 0
 var _steps_csv: FileAccess
 var _poses_csv: FileAccess
+var _survey_csv: FileAccess
+
+## Columns of _survey.csv: one row per answered question.
+const SURVEY_COLUMNS := ["run", "position", "dish", "technique", "clutter", "question", "value", "label", "seconds",
+	"changes"]
 
 ## Columns of _steps.csv (missing values are left empty).
 const STEP_COLUMNS := ["run", "position", "technique", "clutter", "dish", "step", "item", "reuse", "start_ms",
@@ -111,9 +116,43 @@ func end_part() -> Dictionary:
 	return sum
 
 
+## In-headset questionnaire answers for the dish at `position` (1-based), stored in that
+## part as "survey" and as rows of _survey.csv. `answers`: key -> {value, label, seconds, changes}.
+func survey(position: int, answers: Dictionary) -> void:
+	var part := {}
+	for pt: Dictionary in _data.get("parts", []):
+		if int(pt.get("position", -1)) == position:
+			part = pt
+	part["survey"] = answers
+	_survey_rows(str(position), part, answers)
+	_save()
+
+
+## Answers to the end-of-trial preference questions (stored at the top as "preferences").
+func preferences(answers: Dictionary) -> void:
+	_data["preferences"] = answers
+	_survey_rows("end", {}, answers)
+	_save()
+
+
+func _survey_rows(position: String, part: Dictionary, answers: Dictionary) -> void:
+	if _survey_csv == null and path != "":
+		_survey_csv = FileAccess.open(path.trim_suffix(".json") + "_survey.csv", FileAccess.WRITE)
+		if _survey_csv != null:
+			_survey_csv.store_line(",".join(SURVEY_COLUMNS))
+	if _survey_csv == null:
+		return
+	for key: String in answers:
+		var a: Dictionary = answers[key]
+		_survey_csv.store_line(",".join([_data.get("kind", ""), position, part.get("dish", ""), part.get("technique", ""),
+			part.get("clutter", ""), key, a["value"], a["label"], a["seconds"], a["changes"]].map(func(v) -> String: return str(v))))
+	_survey_csv.flush()
+
+
 func _new_file(info := {}) -> void:
 	_steps_csv = null
 	_poses_csv = null
+	_survey_csv = null
 	_t0 = Time.get_ticks_msec()
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
 	DirAccess.make_dir_recursive_absolute("user://pilot_logs")

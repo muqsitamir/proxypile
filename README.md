@@ -1,22 +1,74 @@
 # ProxyPile
 
-AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
+A VR study for the **Meta Quest 3S**, built with **Godot 4.7.2**. It compares **temporary** and **permanent** mini copies ("proxies") of objects that are out of reach, after Yang et al., *Permanent Proxies for Bimanual Selection and Manipulation in VR*.
 
-The participant sits in a furnished 20 × 20 m maker loft (timber floor, daylight windows on the left, lounge, workbench and storage around the edges). A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 5 m away, 20° to the right of the table, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+The participant sits in a cartoon kitchen. The ingredients are on shelves about 5 m away. To cook, they point a controller at an ingredient and pull the trigger: a mini copy appears in their hand, and tipping it into a mini copy of the pot adds the real ingredient to the real pot. With **temporary** copies the copy vanishes after use. With **permanent** copies it stays floating where it was let go, so it can be grabbed again later.
 
+## Quick start
+
+There are three ways to try the project. The first is the easiest.
+
+### 1. Play it on a Quest (about 5 minutes)
+
+You need a Meta Quest 3 or 3S with **Developer Mode** turned on (Meta Horizon phone app → Devices → Headset settings → Developer Mode), a USB-C cable, and the file **`ProxyPile.apk`** (ask us for it, or build it with option 3).
+
+1. Install **Meta Quest Developer Hub** on your computer (free from Meta's developer website, for Mac and Windows) and sign in.
+2. Connect the headset with the cable. Put it on and choose **Allow** when it asks about USB debugging.
+3. In Developer Hub, drag `ProxyPile.apk` onto the headset under **Device Manager → Apps**.
+
+   *Or, from a terminal with Android platform-tools installed:*
+
+   ```bash
+   adb install -r ProxyPile.apk
+   ```
+
+4. In the headset, open **Library → Unknown Sources → ProxyPile**. Sit down, face forward, and hold both controllers.
+
+**How to play**
+
+| On the start card | |
+| --- | --- |
+| **A** | short tutorial (2 practice dishes, about 2 minutes) |
+| **B** | full trial (4 dishes, about 5–10 minutes, with a few questions after each dish) |
+| **X** (left controller) | switch between right- and left-handed |
+
+In each step:
+1. With your **other hand** (left, if right-handed), point at the pot and **hold the trigger**. A mini pot appears in that hand.
+2. Read the next ingredient on the **chalkboard** on the left.
+3. With your **main hand**, point at that ingredient on the shelf and **pull the trigger**. A mini copy appears in your hand.
+4. Tip it into the **outline** on the mini pot. When the copy turns blue, it pours by itself.
+
+With permanent copies, a copy you let go of keeps floating. Touch it or point at it to reuse it. After each dish in the full trial, answer the questions by pointing at an answer and pulling the trigger.
+
+Each run is saved on the headset. To copy the logs to a Mac, connect the headset and run `tools/pull_logs.sh` from the project folder.
+
+### 2. Look at it without a headset
+
+1. Download **Godot 4.7.2** (standard version, not .NET) from [godotengine.org/download/archive](https://godotengine.org/download/archive/).
+2. Open Godot, click **Import**, and choose `project.godot` in this folder.
+3. Double-click **`scenes/kitchen.tscn`** in the FileSystem panel. The whole kitchen shows in the 3D view, and you can fly around it with the right mouse button and W/A/S/D.
+
+The game itself needs a headset: on a computer it opens, but the controllers do nothing.
+
+To check that the logic works, run the automatic self-test. It cooks all four dishes with simulated controllers and should end with `KITCHEN SELFTEST PASSED (0 failures)`. From this folder on a Mac:
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --xr-mode off --script res://tools/kitchen_selftest.gd
 ```
-real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
-```
 
-The shelf holds exactly one piece of each shape. Seven rectangular footprints (1×1 through 1×4 and 2×2 through 2×4) share the shelf with a T, an L, a three-stud corner, a Z and a U. Colour is a secondary cue. Each trial builds a named 3D model, such as a rocket, robot or castle, stacked up to nine bricks high, in **two parts**: part 1 builds the base using each working-set brick once, and part 2 finishes the model with the same bricks again, so every brick has to be reselected (a parked permanent proxy can be reused; a temporary one must be recreated). On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
+### 3. Build and install it yourself
 
-Two proxy techniques are compared:
-- **Temporary (T)**: a proxy fades out (0.15 s) when released.
-- **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. Moving the handheld baseplate carries the attached brick with it. The attached brick is part of the build and has no pickup interaction. The reusable cyan proxy floats at the original release pose until picked up again. Proxies and the assembly reset between trials or on restart.
+This needs the Android tools, so it takes longer to set up the first time.
 
-These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once in part 1 before part 2 reuses it. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
+1. Install Godot 4.7.2 (as in option 2) and, in Godot, **Editor → Manage Export Templates → Download and Install**.
+2. Install **JDK 17** (for example [Temurin 17](https://adoptium.net/temurin/releases/?version=17)) and **Android Studio**, which brings the Android SDK.
+3. In Godot, **Editor → Editor Settings → Export → Android**: set the Java SDK path and the Android SDK path (on a Mac usually `~/Library/Android/sdk`).
+4. **Project → Install Android Build Template**.
+5. Connect the Quest as in option 1, then **Project → Export → Meta Quest 3S → Export Project** to make `ProxyPile.apk`, and install it as in option 1. You can also click the **Remote Deploy** button (top right of the editor) to build, install and start it in one go.
 
-## Kitchen pilot (current start scene)
+On a Mac, `tools/deploy.sh` does step 5 from a terminal (it expects Godot at `Godot.app` in this folder, or set `GODOT=/path/to/Godot`).
+
+## Kitchen pilot (current start scene, in detail)
 
 The app now starts in `scenes/kitchen.tscn`, a short pilot of temporary (T) vs permanent (P) mini copies. The full study and its tutorial (`scenes/main.tscn`) are unchanged; set `run/main_scene` back to it in `project.godot` to run the study.
 
@@ -40,6 +92,10 @@ Nothing is highlighted in advance. The ray only draws a white outline on whateve
 Controls: **A** continues on the cards.
 
 **Foveated rendering is off (since 0.16.0).** With OpenXR foveation on (level 3, dynamic or not), the headset view collapsed to one flat colour (warm grey, or brown looking down) once mini copies were made, while the app kept running at 90 fps. Tested unattended on the Quest 3S with `scripts/pilot/hitch_test.gd`: copies with foveation on gave flat frames in 25–30 of 30 screenshots, with it off 0 of 30, at the same frame rate. Keep `openxr/foveation_level=0`.
+
+**Chef Ratatouille (since 0.17.0).** A chef rat on a crate beside the recipe board (`scripts/kitchen/chef_rat.gd`). He points his spoon at the board and now and then says a joke in a speech bubble: a random one every 20–32 s, plus lines when a dish starts, is served, a pour misses (at most every 25 s), the questions come up and the trial ends. He gives no instructions; the board and card are unchanged. Each line is logged as a `chef_says` event with its text and time. Set `chef.chatty = false` in `KitchenLab` to keep him silent.
+
+**Questions in the headset (since 0.17.0).** In a trial, after every dish the six workload scales of the 7-point paper form come up one at a time on a panel (`scripts/kitchen/kitchen_survey.gd`); after the last dish come the three preference questions. Point either controller at an answer and pull the trigger; "Back" returns to the previous question. Answers go into the run's JSON (`survey` in each part, `preferences` at the top) and into `_survey.csv` (one row per question: value 1–7 left to right, label, seconds on the question, times changed). The tutorial asks nothing. The "Why?" box stays on paper. `ASK_IN_VR` in `kitchen_lab.gd` turns it off. Desktop previews: `tools/shot.tscn` with `setup=chef`, `setup=survey` or `setup=survey:end`.
 
 **Hitch test (diagnostics).** If `user://hitch_test.json` exists (e.g. `{"stall_ms": 300, "period_s": 2.0, "copies": true, "foveation": 3, "dynamic": true}`), the kitchen makes and removes a pot copy in front of the camera every period, optionally blocking the main thread for `stall_ms` and overriding foveation, and logs each cycle to the probe file. Delete the file for normal runs.
 
@@ -78,7 +134,27 @@ Code: `scripts/kitchen/` (`kitchen_lab.gd` runs the pilot and is the world for `
 
 The kitchen uses no point lights (`OmniLight3D`): on the Quest they turned the whole view a flat dark colour after a short while. To switch effects off on the headset without a rebuild, write `{"off": ["steam", "particles", "bubbles", "specular"]}` (any subset) to the app's `files/debug_flags.json` with `adb shell run-as org.proxypile.app` and restart the app.
 
-## Running a session
+## Earlier study: brick building (`scenes/main.tscn`, not in use)
+
+Before the kitchen pilot, the project ran a brick-building study. Its code and scenes are still here and its self-test still passes, but the app no longer starts it. The rest of this section and the "Running a brick-study session" section describe it.
+
+AR/VR research project for the **Meta Quest 3S**, built with **Godot 4.7** (tested with Godot 4.7.2 .NET; GDScript only, Mobile renderer, OpenXR).
+
+The participant sits in a furnished 20 × 20 m maker loft (timber floor, daylight windows on the left, lounge, workbench and storage around the edges). A build table 3 m straight ahead holds an empty 16 × 16 stud baseplate. A parts shelf 5 m away, 20° to the right of the table, holds 12 loose bricks. Everything is out of reach, so the participant works through **proxies**. They point a ray at a far object and pull the trigger (the index-finger button), and a 0.6× copy appears in their hand. While a brick proxy is held and a baseplate proxy exists, the real brick follows the brick proxy's pose relative to the baseplate proxy:
+
+```
+real_brick = baseplate * (baseplate_proxy⁻¹ * brick_proxy)
+```
+
+The shelf holds exactly one piece of each shape. Seven rectangular footprints (1×1 through 1×4 and 2×2 through 2×4) share the shelf with a T, an L, a three-stud corner, a Z and a U. Colour is a secondary cue. Each trial builds a named 3D model, such as a rocket, robot or castle, stacked up to nine bricks high, in **two parts**: part 1 builds the base using each working-set brick once, and part 2 finishes the model with the same bricks again, so every brick has to be reselected (a parked permanent proxy can be reused; a temporary one must be recreated). On a successful release the brick snaps into place on both baseplates. The supply brick returns to the shelf for reuse. Placed bricks move with the baseplate.
+
+Two proxy techniques are compared:
+- **Temporary (T)**: a proxy fades out (0.15 s) when released.
+- **Permanent (P)**: a released proxy parks at its release position and rotation with a cyan halo. It keeps that pose across steps. It can be regrabbed by touch (6 cm) or by ray, and ray-selecting an object that already has a proxy flies that proxy back to the hand. Moving the handheld baseplate carries the attached brick with it. The attached brick is part of the build and has no pickup interaction. The reusable cyan proxy floats at the original release pose until picked up again. Proxies and the assembly reset between trials or on restart.
+
+These are crossed with two working-set sizes: **Low** (3 distinct bricks, 6 placements) and **High** (9 distinct bricks, 18 placements). Every working-set brick is requested once in part 1 before part 2 reuses it. All 12 shelf bricks are present in both. The larger working set gives more permanent proxies a chance to accumulate near the participant.
+
+## Running a brick-study session
 
 1. Put the headset on the participant, who is seated, facing the table. Launch **ProxyPile** (Library → Unknown Sources).
 2. **Start screen** (experimenter, with the controllers). Choose **Participant** with the thumbstick and **A**.
@@ -213,7 +289,7 @@ Definitions:
 | `tools/deploy.sh` | Exports the debug APK, installs it on the Quest, launches it and prints the Godot log |
 | `tools/pull_logs.sh` | Copies all study sessions and kitchen pilot logs from the Quest into `sessions_from_quest/` |
 
-`Godot` above is `~/Godot/Godot_mono.app/Contents/MacOS/Godot`.
+`Godot` above is the Godot 4.7.2 program, for example `Godot.app/Contents/MacOS/Godot` in this folder (git-ignored) or `/Applications/Godot.app/Contents/MacOS/Godot`.
 
 ### Keeping the headset awake during development
 

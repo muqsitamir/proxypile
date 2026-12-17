@@ -373,6 +373,14 @@ func _run_dishes(extra_first: int) -> void:
 		if d["technique"] == "P":
 			check(int(s["touch_grabs"]) + int(s["parked_ray_grabs"]) == n - uniq.size(), "%s: every reuse came from a parked copy" % d["name"])
 		await _wait(KitchenLab.SERVED_PAUSE_S + 0.2)
+		if lab.run_kind == "trial":
+			check(lab.state == KitchenLab.State.SURVEY and lab.survey.visible, "trial dish %d: questions in the headset" % (k + 1))
+			check(lab.target_candidates().is_empty(), "nothing on the shelf can be picked during the questions")
+			await _answer_survey(k)
+	if lab.run_kind == "trial":
+		check(lab.state == KitchenLab.State.SURVEY and lab.survey.questions == KitchenSurvey.END_QUESTIONS,
+			"trial: preference questions after the last dish")
+		await _answer_survey(10)
 	await _wait(KitchenLab.RETURN_S)
 	check(lab.state == KitchenLab.State.FINISHED, "%s: finished card" % lab.run_kind)
 	check(lab._plates.size() == dishes.size(), "%s: a plate per dish on the counter" % lab.run_kind)
@@ -405,10 +413,54 @@ func _run_dishes(extra_first: int) -> void:
 	check(poses.size() > 10 and poses[1].contains(",head,"), "%s pose stream is written (%d lines)" % [lab.run_kind, poses.size()])
 
 
+## Answers every question on the survey panel (option picked from `k`), once going back.
+func _answer_survey(k: int) -> void:
+	var sv := lab.survey
+	var n := sv.questions.size()
+	# A ray through an option's tile picks it, and the trigger answers.
+	var labels: Array = sv.questions[0]["labels"]
+	var pick_i := k % labels.size()
+	var p := sv.global_transform * Vector3(KitchenSurvey.tile_x(pick_i, labels.size()), KitchenSurvey.TILE_Y, 0)
+	var o := sv.global_transform * Vector3(0, 0, 1.0)
+	check(sv.pick(o, (p - o).normalized())[0] == pick_i, "a ray at option %d picks it" % (pick_i + 1))
+	check(sv.pick(o, (sv.global_transform * Vector3(0, 0.4, 0) - o).normalized())[0] == -1, "a ray off the panel picks nothing")
+	for i in n:
+		var count: int = (sv.questions[i]["labels"] as Array).size()
+		if i == 1 and k == 0:
+			sv.back()
+			await process_frame
+			check(sv.index == 0 and sv._tile_mats[k % count].albedo_color == KitchenSurvey.C_CHOSEN, "back shows the earlier answer marked")
+			sv.choose(k % count)
+			await _wait(KitchenSurvey.ADVANCE_S + 0.1)
+		check(sv.index == i, "survey shows question %d (%d)" % [i + 1, sv.index + 1])
+		sv.choose((k + i) % count)
+		await _wait(KitchenSurvey.ADVANCE_S + 0.1)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(lab.logger.path))
+	if k < 10:
+		var part: Dictionary = data["parts"][k]
+		check(part.has("survey") and part["survey"].size() == 6, "dish %d answers are in the log" % (k + 1))
+		if k == 0:
+			check(int(part["survey"]["mental"]["changes"]) == 1, "a changed answer is counted")
+	else:
+		check(data.has("preferences") and data["preferences"].size() == 3, "preferences are in the log")
+		var csv := FileAccess.get_file_as_string(lab.logger.path.trim_suffix(".json") + "_survey.csv").strip_edges().split("\n")
+		check(csv.size() == 1 + 4 * 6 + 3 and csv[0].begins_with("run,position"), "survey table has %d lines" % csv.size())
+
+
 func _play() -> void:
 	check(lab.state == KitchenLab.State.MENU, "starts at the menu")
 	check(not pm.active, "no grabbing on the menu")
 	check(lab.card.label.text.contains("Tutorial") and lab.card.label.text.contains("Trial"), "menu offers tutorial and trial")
+	# Chef Ratatouille beside the board, facing the seat, clear of the shelf and pot sightlines.
+	var chef := lab.chef
+	check(chef != null and chef.global_position.distance_to(lab.board.global_position * Vector3(1, 0, 1)) < 1.0, "the chef rat stands by the board")
+	check((chef.global_basis.z * Vector3(1, 0, 1)).normalized().dot((-chef.global_position * Vector3(1, 0, 1)).normalized()) > 0.95, "the chef faces the seat")
+	var head := Vector3(0, 1.2, 0)
+	var chef_box := AABB(chef.global_position - Vector3(0.25, 0, 0.25), Vector3(0.5, 1.0, 0.5))
+	for it in lab.items:
+		check(not _blocked(head, it.home.origin, [chef_box]), "the chef does not hide the %s" % it.object_id)
+	check(not _blocked(head, lab.pot.global_position, [chef_box]), "the chef does not hide the pot")
+	check(chef.say_for("served") != "" and chef.bubble_text() != "", "the chef talks in a bubble")
 	for it in lab.items:
 		check(it.task_halo.a == 0.0, "%s has no highlight" % it.object_id)
 

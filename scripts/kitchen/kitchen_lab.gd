@@ -18,7 +18,7 @@ extends Node3D
 
 signal state_changed
 
-enum State { MENU, BRIEF, STEP, POURING, SERVED, FINISHED }
+enum State { MENU, BRIEF, STEP, POURING, SERVED, SURVEY, FINISHED }
 
 ## Pour tolerance at the real item: mouth position and item axis.
 const POUR_POS_MM := 35.0
@@ -39,6 +39,9 @@ const CHALK_DONE := Color(0.55, 0.85, 0.55)
 const CHALK_NOW := Color(1.0, 0.85, 0.45)
 const CHALK_DIM := Color(0.75, 0.77, 0.74)
 const MAX_LINES := 15
+## Trials ask the workload questions in the headset after every dish, and the preference
+## questions after the last one (KitchenSurvey); the answers go into the run's log.
+const ASK_IN_VR := true
 
 var room: KitchenRoom
 var island: KitchenIsland
@@ -88,6 +91,9 @@ var _hint_override := ""
 var _hint_override_t := 0.0
 var _camera: Node3D
 var probe: RenderProbe
+var chef: ChefRat
+var survey: KitchenSurvey
+var _survey_kind := "" # "dish" or "end"
 
 var _returning := {} # PantryItem -> {"from": Transform3D, "t": float}
 var _pour := {}
@@ -128,6 +134,7 @@ func setup(p_proxies: ProxyManager, left: HandInput, right: HandInput, camera: N
 	for h in hands:
 		(hands[h] as HandInput).grab_started.connect(_on_trigger.bind(h))
 	right.confirmed.connect(confirm)
+	survey.hands = hands
 	# Diagnostics for the flat-colour view fault (scripts/pilot/render_probe.gd).
 	probe = RenderProbe.new()
 	probe.camera = camera
@@ -178,6 +185,18 @@ func _ready() -> void:
 	card.label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	add_child(card)
 	card.set_text("")
+	survey = KitchenSurvey.new()
+	survey.finished.connect(_on_survey_finished)
+	add_child(survey)
+	# Chef Ratatouille stands on a crate on the board's left, facing the seat.
+	chef = ChefRat.new()
+	chef.sounds = sounds
+	add_child(chef)
+	var spot := board.global_transform * Vector3(-RecipeBoard.SIZE.x / 2 - 0.3, 0.0, 0.15)
+	chef.global_position = Vector3(spot.x, 0.0, spot.z)
+	chef.face_toward(Vector3.ZERO)
+	chef.scale = Vector3.ONE * 1.2
+	chef.said.connect(func(text: String) -> void: logger.event("chef_says", "", "", "", {"text": text}))
 
 
 ## Hands over the scene's kitchen nodes; call before adding this node to the tree.
@@ -195,6 +214,8 @@ func use_scene(p_room: KitchenRoom, p_island: KitchenIsland, p_pot: CookPot, p_p
 
 func target_candidates() -> Array[Node3D]:
 	var out: Array[Node3D] = []
+	if state == State.SURVEY:
+		return out
 	for it in items:
 		if not (state == State.POURING and _pour.get("item") == it):
 			out.append(it)
@@ -216,6 +237,7 @@ func on_proxy_released(obj: Selectable) -> void:
 			return
 		step_record["misses"] += 1
 		sounds.play("whoosh")
+		chef.say_for("miss", 25.0)
 	_send_home(it)
 
 
@@ -230,6 +252,10 @@ func show_menu() -> void:
 	dish = {}
 	dishes = []
 	run_kind = ""
+	survey.stop()
+	_survey_kind = ""
+	chef.set_quiet(false)
+	chef.say_for("welcome", 90.0)
 	_show_menu_card()
 	_update_board()
 	state_changed.emit()
@@ -308,6 +334,8 @@ func _brief(i: int) -> void:
 	else:
 		_show_card("DISH %d of %d\n%s copies\n\n%s\n\nA: start" % [i + 1, dishes.size(), what, rule])
 	_update_board()
+	if i > 0:
+		chef.say_for("brief")
 	state_changed.emit()
 
 
@@ -419,6 +447,7 @@ func _served() -> void:
 	fx.confetti(pot.global_position + Vector3(0, CookPot.RIM_Y + 0.1, 0))
 	get_tree().call_group("kitchen_cheer", "cheer")
 	sounds.play("meow")
+	chef.say_for("served")
 	pot.excitement = 3.0
 	pot.set_contents(dish["color"])
 	_sparkles.color = (dish["color"] as Color).lightened(0.3)
@@ -433,16 +462,62 @@ func _served() -> void:
 
 func _after_served() -> void:
 	proxies.clear_all()
+	if run_kind == "trial" and ASK_IN_VR:
+		_ask("dish", "DISH %d of %d  ·  %s copies" % [dish_index + 1, dishes.size(),
+			"temporary" if technique == "T" else "permanent"], KitchenSurvey.DISH_QUESTIONS)
+		return
+	_next_dish()
+
+
+func _next_dish() -> void:
 	if dish_index + 1 < dishes.size():
 		_brief(dish_index + 1)
 		return
+	if run_kind == "trial" and ASK_IN_VR and _survey_kind != "end":
+		_ask("end", "YOUR PREFERENCE", KitchenSurvey.END_QUESTIONS)
+		return
+	_finish()
+
+
+func _finish() -> void:
 	state = State.FINISHED
+	_survey_kind = ""
+	chef.set_quiet(false)
 	if run_kind == "tutorial":
 		_show_card("TUTORIAL DONE!\n\nA: back to the menu")
 	else:
 		_show_card("ALL DONE!\nThank you.\n\nA: back to the menu")
+		chef.say_for("finished")
 	_update_board()
 	state_changed.emit()
+
+
+## Shows the questionnaire panel; _on_survey_finished carries on.
+func _ask(kind: String, title: String, questions: Array) -> void:
+	state = State.SURVEY
+	_survey_kind = kind
+	_state_t = 0.0
+	card.set_text("")
+	var head := _camera.global_transform if _camera != null else Transform3D(Basis.IDENTITY, Vector3(0, 1.2, 0))
+	survey.start(title, questions, head)
+	chef.set_quiet(true)
+	if (kind == "dish" and dish_index == 0) or kind == "end":
+		chef.say_for("survey")
+	_update_board()
+	state_changed.emit()
+
+
+func _on_survey_finished(answers: Dictionary) -> void:
+	if state != State.SURVEY:
+		return
+	sounds.play("ding")
+	if _survey_kind == "dish":
+		logger.survey(dish_index + 1, answers)
+		chef.set_quiet(false)
+		_next_dish()
+	else:
+		logger.preferences(answers)
+		_finish()
 
 
 # --- Per frame ---
@@ -508,6 +583,15 @@ func _process(delta: float) -> void:
 	if state in [State.STEP, State.POURING]:
 		board_hint.text = _hint()
 	_keep_card_in_view()
+	if survey.active and _camera != null:
+		var head := _camera.global_transform
+		var fwd := -head.basis.z
+		fwd.y = 0.0
+		var to_panel := survey.global_position - head.origin
+		to_panel.y = 0.0
+		if fwd.length() > 0.01 and to_panel.length() > 0.01 and (rad_to_deg(fwd.angle_to(to_panel)) > 40.0
+				or absf(to_panel.length() - 1.1) > 0.45):
+			survey.place(head)
 
 
 func _measure() -> void:
@@ -757,7 +841,7 @@ func _update_board() -> void:
 	board_sub.text = "%s %d of %d  -  %s copies" % ["tutorial" if run_kind == "tutorial" else "dish", dish_index + 1,
 		dishes.size(), "temporary" if technique == "T" else "permanent"]
 	var steps: Array = dish["steps"]
-	var all_done := state in [State.SERVED, State.FINISHED]
+	var all_done := state in [State.SERVED, State.SURVEY, State.FINISHED]
 	for i in steps.size():
 		var it: PantryItem = by_id[steps[i]]
 		var l := board_lines[i]
@@ -780,6 +864,8 @@ func _update_board() -> void:
 		board_hint.text = "Press A when ready."
 	elif state == State.SERVED:
 		board_hint.text = "Served!"
+	elif state == State.SURVEY:
+		board_hint.text = "A few questions on the panel."
 	elif state == State.FINISHED:
 		board_hint.text = "All done!"
 
@@ -1005,6 +1091,9 @@ func _event_context() -> Dictionary:
 func _on_trigger(hand: String) -> void:
 	var input: HandInput = hands[hand]
 	if not input.is_tracking():
+		return
+	if state == State.SURVEY:
+		survey.click(hand)
 		return
 	var aim := input.aim_transform()
 	var o := aim.origin

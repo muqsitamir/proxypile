@@ -28,3 +28,7 @@ sessions_from_quest/
 # Participant data: videos, logs and filled forms
 docs/participants/
 docs/ProxyPile_kitchen_questionnaire_*.pdf
+docs/ProxyPile_kitchen_questionnaire-7point_*.pdf
+
+# Demo recordings (large videos)
+docs/demo/

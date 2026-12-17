@@ -59,6 +59,11 @@ func _ready() -> void:
 	add_child(proxies)
 	proxies.setup(lab, left_input, right_input)
 	lab.setup(proxies, left_input, right_input, camera)
+	# Unattended headset checks: user://preview.txt names a debug_setup mode to open in.
+	if FileAccess.file_exists("user://preview.txt"):
+		var mode := FileAccess.get_file_as_string("user://preview.txt").strip_edges()
+		print("KitchenLab: preview %s" % mode)
+		debug_setup.call_deferred(mode)
 
 
 func recenter() -> void:
@@ -80,7 +85,7 @@ func _on_session_begun() -> void:
 	recenter()
 
 
-## Desktop-only hook for tools/shot.gd (renders previews of the pilot's states).
+## Hook for tools/shot.gd on the desktop, and user://preview.txt on the headset (renders previews of the pilot's states).
 ## Modes: menu, brief:D (trial dish D, 0-3, fixed order seed 1), step:D:S, hold:D:S, wrong:D:S,
 ## zone:D:S, pour:D:S, parked:D:S, served:D, gallery; prefix "tut_" for the tutorial
 ## (tut, tut_step:D:S ...).
@@ -90,6 +95,22 @@ func debug_setup(what: String) -> void:
 	var parts := what.split(":")
 	var mode := parts[0]
 	if what == "menu":
+		return
+	if what == "chef":
+		lab.chef.say(ChefRat.QUIPS[0])
+		return
+	if what.begins_with("survey"):
+		# Preview of the in-headset questions after dish 1 ("survey:end" for the preferences).
+		lab.start_trial(1)
+		lab._brief(0)
+		lab.state = KitchenLab.State.SERVED
+		lab._after_served()
+		if what == "survey:end":
+			lab._ask("end", "YOUR PREFERENCE", KitchenSurvey.END_QUESTIONS)
+		lab.survey.choose(1 if what == "survey:end" else 4)
+		lab.survey._advance_t = -1.0
+		lab.survey._refresh()
+		lab.chef.say(ChefRat.LINES["survey"][1])
 		return
 	if what == "critters":
 		# Preview: mouse out, bird on the sill, the cat's heart.
