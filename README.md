@@ -50,7 +50,13 @@ Each run is saved on the headset. To copy the logs to a Mac, connect the headset
 
 The game itself needs a headset: on a computer it opens, but the controllers do nothing.
 
-To check that the logic works, run the automatic self-test. It cooks all four dishes with simulated controllers and should end with `KITCHEN SELFTEST PASSED (0 failures)`. From this folder on a Mac:
+To check that the logic works, run the automatic self-test. It cooks all four dishes with simulated controllers and should end with `KITCHEN SELFTEST PASSED (0 failures)`. From this folder on a Mac, first import the project once (opening it in the Godot editor does the same):
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path . --import
+```
+
+Then run the test:
 
 ```bash
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path . --xr-mode off --script res://tools/kitchen_selftest.gd
