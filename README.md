@@ -4,6 +4,8 @@ A VR study for the **Meta Quest 3S**, built with **Godot 4.7.2**. It compares **
 
 The participant sits in a cartoon kitchen. The ingredients are on shelves about 5 m away. To cook, they point a controller at an ingredient and pull the trigger: a mini copy appears in their hand, and tipping it into a mini copy of the pot adds the real ingredient to the real pot. With **temporary** copies the copy vanishes after use. With **permanent** copies it stays floating where it was let go, so it can be grabbed again later.
 
+**User study report:** [docs/ProxyPile_user_study.pdf](docs/ProxyPile_user_study.pdf) (setup, design, measures and results with 15 participants).
+
 ## Quick start
 
 There are three ways to try the project. The first is the easiest.
