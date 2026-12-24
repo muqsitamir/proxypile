@@ -1,0 +1,128 @@
+% ProxyPile: two-page extended abstract in the IEEE VR (VRW) / VGTC layout.
+% Build:  latexmk -pdf proxypile_vrw.tex
+% This file reproduces the look of the VGTC conference template with standard packages.
+% For a real submission, move the text into the official template (vgtc.cls) of that year's call.
+\documentclass[twocolumn,letterpaper,10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=.92]{helvet}
+\usepackage[top=1in,bottom=1in,left=.92in,right=.92in,columnsep=.25in,footskip=.4in]{geometry}
+\usepackage{graphicx,booktabs,microtype,titlesec,caption,xcolor,array}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Permanent Proxies Under Clutter: Reuse Is Not Free},pdfauthor={Faizyab Ali Shah, Muhammad Muqsit Islam, Muhammad Zunayed Islam, Ghourab Roy}}
+\makeatletter
+\renewcommand\normalsize{\@setfontsize\normalsize{9}{10}\abovedisplayskip4pt\belowdisplayskip4pt}
+\makeatother
+\normalsize
+\setlength{\parindent}{1em}\setlength{\parskip}{0pt}
+\titleformat{\section}{\sffamily\bfseries\fontsize{9}{11}\selectfont}{\thesection}{.9em}{\MakeUppercase}
+\titleformat{\subsection}{\sffamily\bfseries\fontsize{9}{11}\selectfont}{\thesubsection}{.9em}{}
+\titlespacing*{\section}{0pt}{6.5pt plus 2pt}{2.5pt}
+\titlespacing*{\subsection}{0pt}{5pt plus 2pt}{2pt}
+\captionsetup{font={sf,footnotesize},labelfont={sf},labelsep=colon,skip=3pt}
+\setlength{\textfloatsep}{7pt plus 2pt}\setlength{\dbltextfloatsep}{8pt}\setlength{\floatsep}{6pt}
+\renewcommand{\topfraction}{.95}\renewcommand{\textfraction}{.05}\renewcommand{\floatpagefraction}{.9}
+\newcommand{\etap}{\eta_p^2}
+\graphicspath{{figures/}}
+% ---- EDIT: authors -------------------------------------------------------
+\newcommand{\paperauthors}{Faizyab Ali Shah\qquad Muhammad Muqsit Islam\qquad Muhammad Zunayed Islam\qquad Ghourab Roy}
+\newcommand{\paperaffiliation}{University of Bordeaux}
+% --------------------------------------------------------------------------
+\raggedbottom
+\begin{document}
+\twocolumn[{%
+\centering\sffamily
+{\bfseries\fontsize{14}{17}\selectfont Permanent Proxies Under Clutter: Reuse Is Not Free\par}\vspace{9pt}
+{\fontsize{10}{12}\selectfont\paperauthors\par}\vspace{6pt}
+{\fontsize{8.5}{10}\selectfont\paperaffiliation\par}\vspace{9pt}
+\newcommand{\tp}[2]{\begin{minipage}[t]{.243\textwidth}\includegraphics[width=\linewidth]{teaser_#1.jpg}\end{minipage}}%
+\tp{a}{}\hfill\tp{b}{}\hfill\tp{c}{}\hfill\tp{d}{}\par
+\vspace{2pt}{\footnotesize\makebox[.243\textwidth]{(a)}\hfill\makebox[.243\textwidth]{(b)}\hfill\makebox[.243\textwidth]{(c)}\hfill\makebox[.243\textwidth]{(d)}\par}
+\captionsetup{type=figure,hypcap=false}
+\captionof{figure}{The cooking task. (a) View from the seat: recipe board, pot (2\,m) and pantry (5\,m), all out of reach. (b) The left hand holds a proxy of the pot and the right hand tips a proxy of the ingredient into it; the real ingredient follows. (c) In condition P, a used proxy stays where it is released (cyan halo) and can be grabbed again; in condition T, it disappears. (d) Clutter: a staged view with a floating proxy of every ingredient, as can happen late in a long dish.}\label{fig:teaser}
+\vspace{9pt}}]
+
+\section*{Abstract}
+Handheld copies (proxies) let users select and manipulate objects that are out of reach in virtual reality (VR). Yang et al.\ found permanent proxies, which persist after use, faster than temporary ones and unanimously preferred, but noted that they had not tested clutter. We compared both in a VR cooking task in which up to ten proxies accumulate. In a pilot study with 15 participants, steps took 28\% longer with permanent proxies, preference was split, and participants spent many extra grabs moving used proxies aside. When reselection is cheap, the upkeep of permanent proxies can outweigh the benefit of reuse.
+
+\vspace{3pt}\noindent\textbf{Index Terms:} Virtual reality, interaction techniques, proxies, clutter.
+
+\section{Introduction}
+Proxies are small copies of objects that a user manipulates in place of the originals~\cite{voodoo,wim,oda,poros}. In the Voodoo Dolls technique~\cite{voodoo}, the non-preferred hand holds a proxy of an anchor object, and the preferred hand moves a second proxy relative to it. Proxies can be \emph{temporary} (destroyed on release) or \emph{permanent} (they stay where they are released, ready to be grabbed again).
+
+Yang et al.~\cite{yang} compared the two in an abstract 6DoF docking task. Permanent proxies were faster, and all 15 participants preferred them. The authors cautioned that their easy trials did not produce many leftover proxies, and that temporary proxies might win in cluttered environments. We test such a case: a recipe-following task in which ingredients must be found among others and recur, so that permanent proxies accumulate around the user. We ask whether permanent proxies are still faster and still preferred.
+
+\section{Related Work}
+Several systems keep proxies available after use. Worlds in Miniature~\cite{wim} shows a persistent small-scale copy of the scene, Oda et al.~\cite{oda} give a remote expert virtual replicas of physical parts, and Poros~\cite{poros} places persistent proxies of regions of space within reach. Clutter is a known concern: clipping was added to Worlds in Miniature to handle complex scenes~\cite{trueba}. Beyond Yang et al.~\cite{yang}, we are not aware of studies that compare temporary and permanent proxies directly, and theirs did not target clutter.
+
+\section{System and User Study}
+\textbf{Task.} The seated participant cooks by following a recipe board (\autoref{fig:teaser}). Ten ingredients stand on shelves about 5\,m away, each spanning 2--4\textdegree\ of visual angle, which is hard to select by the criterion of Yang et al.\ ($<8$\textdegree). At each step, the participant points at the named ingredient and presses the trigger to create a proxy (0.6 scale), then tips it into an outline on the pot proxy, where it pours automatically. Targets are not highlighted, and there is no aim assistance.
+
+\textbf{Conditions.} In \textbf{T}, the proxy vanishes after pouring. In \textbf{P}, it remains and can be reused by touch (within 6\,cm) or by pointing. Touch takes priority over pointing: a trigger press near a floating proxy grabs that proxy. Technique was crossed with dish length: \emph{short} (8 steps, 5 ingredients) and \emph{long} (15 steps, all 10 ingredients). Each participant cooked one dish per cell, in random order, with matched recipes assigned to techniques at random and step order shuffled.
+
+\textbf{Participants and procedure.} Fifteen right-handed people took part. We did not record age, gender or VR experience. Participants used a Meta Quest 3S (90\,Hz) with controllers; the app was built in Godot 4.7. A two-dish tutorial preceded the trial (none was logged for two participants). After each dish, participants rated six workload items adapted from the NASA-TLX~\cite{tlx}; at the end, they stated which technique they preferred. This gave 60 dishes and 690 steps.
+
+\textbf{Analysis.} We fit a linear model to log time per step for each dish, with technique, length, position in the session (1--4) and participant as fixed effects. Position matters: steps in the fourth dish were 34\% faster than in the first, and random ordering placed 17 of the 30 P dishes in the first half. Other measures use Wilcoxon signed-rank tests, uncorrected for multiple comparisons ($\alpha=.05$).
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{results.pdf}
+\caption{(a, b) Mean time per step for each participant; orange lines mark those slower with P, and the black line joins the medians. (c) Grabs of anything other than the current ingredient, summed over all participants.}\label{fig:results}
+\end{figure}
+
+\subsection{Results}
+\textbf{Time.} Steps took 28\% longer with P (ratio 1.28, 95\% CI [1.13, 1.43], $t(40)=4.19$, $p<.001$, $\etap=.31$; \autoref{fig:results}a,\,b). The cost lay in finding and selecting the ingredient (ratio 1.34, $p<.001$) rather than clearly in pouring (1.14, $p=.06$). It did not differ between short and long dishes (interaction $p=.88$). The effect holds without the two participants interrupted by a display fault (1.29) and without two with an unusual head height (1.32).
+
+\textbf{Reuse.} Reusing a floating proxy saved no time. In P, median step time was 3.9\,s when the proxy was regrabbed by touch (75 steps) and 4.7\,s by pointing (43 steps), against 3.6\,s for the same repeat steps in T, where a new proxy had to be created. P was slower even on the first use of an ingredient, when both techniques require the same selection (mean 6.6 vs.\ 5.2\,s).
+
+\begin{table}[t]
+\centering\sffamily\fontsize{7}{8.6}\selectfont\setlength{\tabcolsep}{3.1pt}
+\caption{Mean per dish, with Wilcoxon $p$ (not corrected for order).}\label{tab:all}
+\begin{tabular}{@{}l rrr c rrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Short dish} && \multicolumn{3}{c}{Long dish}\\
+\cmidrule{2-4}\cmidrule{6-8}
+ & T & P & $p$ && T & P & $p$\\
+\midrule
+Dish time (s) & 38.1 & 50.1 & .018 && 73.8 & 94.4 & .083\\
+\quad Find and select (s) & 26.1 & 35.0 & .030 && 50.3 & 67.7 & .064\\
+\quad Pour (s) & 12.1 & 15.1 & .035 && 23.5 & 26.7 & .978\\
+Off-target grabs & 0.5 & 3.9 & .003 && 1.3 & 7.2 & $<$.001\\
+\quad without just-used proxy & 0.5 & 1.7 & .060 && 1.2 & 4.0 & .026\\
+Missed pours & 0.3 & 1.5 & .010 && 0.7 & 1.0 & .491\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Off-target grabs.} Participants grabbed something other than the current ingredient 169 times in P and 26 times in T (\autoref{fig:results}c). About half of those in P (83) were of the proxy they had just used. When taken by touch (76 grabs), it was moved a median of 34\,cm, which suggests tidying rather than error. Leaving these out, P still produced more off-target grabs (86 vs.\ 25; $p=.006$). On the 544 steps without any off-target grab, the time cost of P shrank to 14\% (bootstrap 95\% CI [$-1$, 33]).
+
+\textbf{Workload and preference.} Ratings (\autoref{fig:load}), rescaled to 0--1, favored P only for physical demand (.32 vs.\ .43, $p=.02$) and frustration (.30 vs.\ .41, $p=.03$); neither survives Holm correction. The overall score did not differ reliably (.32 vs.\ .37, $p=.06$). Preference was split (\autoref{fig:pref}): P was favored for short dishes, but T was chosen more often for long ones. One participant wrote that T was ``faster and maybe easier to manage'' and P ``more fun, and less tiresome.''
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{workload.pdf}
+\caption{Workload ratings, rescaled to 0--1 (higher means more demanding; performance and speed reversed). Bars: means; lines: 95\% CIs.}\label{fig:load}
+\end{figure}
+
+\begin{figure}[t]
+\centering\includegraphics[width=\linewidth]{preference.pdf}
+\caption{Preferred technique (number of participants, $N=15$).}\label{fig:pref}
+\end{figure}
+
+\section{Discussion and Limitations}
+Our result is the opposite of that of Yang et al., and two differences may explain it. First, our users had to manage leftover proxies: they moved used ones aside and caught others by mistake. Second, creating a proxy was cheap here, a single point-and-press, which left little for reuse to save. Our design cannot separate the two. Because the penalty was no larger in long dishes, where more proxies float, the number of proxies alone does not explain it. Some of the cost is also specific to our implementation, in particular the rule that touch overrides pointing.
+
+This is a pilot with one dish per cell. Condition order was random rather than counterbalanced. The app was updated between sessions, including a rendering fix after a display fault that interrupted two participants, one of whom completed the four dishes across three runs. Workload was collected with three versions of the form, whose time-pressure items differed in wording, and on two forms the dish labels did not match the logs; relabeling them from the logs leaves only physical demand below .05.
+
+\section{Conclusion}
+Permanent proxies are not free: they must be placed, avoided and found again. In our task, that upkeep outweighed the benefit of reuse, although several participants still preferred them. Next, we plan to vary the number of floating proxies from one to ten, and to test designs that reduce upkeep, such as proxies that dock themselves after use.
+
+\begin{thebibliography}{9}\fontsize{8}{9}\selectfont\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{tlx} S.~G. Hart and L.~E. Staveland. Development of NASA-TLX (Task Load Index): Results of empirical and theoretical research. In \emph{Human Mental Workload}, pp.\ 139--183. North-Holland, 1988.
+\bibitem{oda} O. Oda, C. Elvezio, M. Sukan, S. Feiner, and B. Tversky. Virtual replicas for remote assistance in virtual and augmented reality. In \emph{Proc.\ UIST 2015}, pp.\ 405--415.
+\bibitem{voodoo} J.~S. Pierce, B.~C. Stearns, and R. Pausch. Voodoo dolls: Seamless interaction at multiple scales in virtual environments. In \emph{Proc.\ ACM I3D 1999}, pp.\ 141--145.
+\bibitem{poros} H. Pohl, K. Lilija, J. McIntosh, and K. Hornb{\ae}k. Poros: Configurable proxies for distant interactions in VR. In \emph{Proc.\ CHI 2021}, pp.\ 1--12.
+\bibitem{wim} R. Stoakley, M.~J. Conway, and R. Pausch. Virtual reality on a WIM: Interactive worlds in miniature. In \emph{Proc.\ CHI 1995}, pp.\ 265--272.
+\bibitem{trueba} R. Trueba, C. Andujar, and F. Argelaguet. Multi-scale manipulation in indoor scenes with the World in Miniature metaphor. In \emph{Proc.\ EGVE--ICAT--EuroVR 2009}, pp.\ 93--100.
+\bibitem{yang} B. Yang, J.-S. Liu, X. He, B. Tversky, and S. Feiner. Permanent proxies for bimanual selection and manipulation in VR. In \emph{2025 IEEE VRW}, pp.\ 1330--1331. doi: 10.1109/VRW66409.2025.00311
+\end{thebibliography}
+\end{document}
